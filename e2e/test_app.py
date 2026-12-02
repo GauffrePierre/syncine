@@ -1,6 +1,9 @@
 """Parcours principaux dans un vrai navigateur : pages, Profil et administration, compte membre, téléphone."""
 
+import json
 import re
+import threading
+from http.server import BaseHTTPRequestHandler, HTTPServer
 
 from playwright.sync_api import expect
 
@@ -20,6 +23,31 @@ def test_main_pages_load_without_errors(admin_page):
         else:
             expect(admin_page.get_by_text(text).first).to_be_visible()
         assert admin_page.errors == [], f"{path} : {admin_page.errors}"
+
+
+def test_back_from_a_title_returns_to_the_same_place_in_the_list(admin_page):
+    """Fiche ouverte depuis Découvrir puis retour arrière : la liste revient là où on l'avait laissée ; une page
+    ouverte depuis le menu commence en haut."""
+    page = admin_page
+    page.goto("/")
+    expect(page.get_by_text("Données de démonstration").first).to_be_visible()
+    page.wait_for_timeout(1000)
+    page.mouse.wheel(0, 900)
+    page.wait_for_timeout(600)
+    before = page.evaluate("window.scrollY")
+    assert before > 300
+    links = page.locator('a[href^="/movie/"], a[href^="/tv/"]')
+    title = next(links.nth(i) for i in range(links.count()) if (b := links.nth(i).bounding_box()) and 100 < b["y"] < 700)
+    title.click()
+    expect(page).to_have_url(re.compile(r"/(movie|tv)/\d+"))
+    page.wait_for_timeout(500)
+    assert page.evaluate("window.scrollY") == 0
+    page.go_back()
+    page.wait_for_function(f"Math.abs(window.scrollY - {before}) < 5", timeout=5000)
+    page.get_by_role("link", name="Watchlist").first.click()
+    expect(page.get_by_role("heading", level=1).first).to_contain_text("Watchlist")
+    page.wait_for_function("window.scrollY === 0", timeout=5000)
+    assert page.errors == []
 
 
 def test_profile_tabs_search_backup_and_language(admin_page, server):
@@ -128,3 +156,61 @@ def test_personal_edition_is_protected_with_the_code_from_the_logs(browser, pers
     other.goto("/")
     expect(other.get_by_role("button", name="Se connecter")).to_be_visible()
     other.context.close()
+
+
+class _FakeRadarr(BaseHTTPRequestHandler):
+    """Radarr minimal : dossiers, qualités, ajout d'un film (corps reçus dans .received)."""
+
+    received: list[dict] = []
+
+    def _send(self, code, body):
+        self.send_response(code)
+        self.send_header("Content-Type", "application/json")
+        self.end_headers()
+        self.wfile.write(json.dumps(body).encode())
+
+    def do_GET(self):
+        body = {"/api/v3/system/status": {"appName": "Radarr", "version": "5.0"},
+                "/api/v3/rootfolder": [{"path": "/data/films", "freeSpace": 5e11}],
+                "/api/v3/qualityprofile": [{"id": 4, "name": "1080p"}, {"id": 5, "name": "4k"}, {"id": 9, "name": "Spectacles"}],
+                "/api/v3/movie": [], "/api/v3/movie/lookup/tmdb": {"title": "Film", "tmdbId": 1}}.get(self.path.split("?")[0])
+        self._send(200 if body is not None else 404, body)
+
+    def do_POST(self):
+        self.received.append(json.loads(self.rfile.read(int(self.headers["Content-Length"]))))
+        self._send(201, {"id": 1})
+
+    def log_message(self, *args):
+        pass
+
+
+def test_admin_requests_a_title_from_its_poster(admin_page, server):
+    """Icône des affiches (administrateur) : fenêtre de choix sans ouvrir la fiche, qualités cochées seulement,
+    envoi à Radarr, puis horloge « Déjà demandé »."""
+    radarr = HTTPServer(("127.0.0.1", 0), _FakeRadarr)
+    threading.Thread(target=radarr.serve_forever, daemon=True).start()
+    page = admin_page
+    films = {"id": "films", "name": "Films", "rule": "default", "root_folder": "/data/films", "quality_profile": 4}
+    r = page.request.put("/api/settings", headers={"Origin": server["base"]}, data={
+        "radarr_url": f"http://127.0.0.1:{radarr.server_port}", "radarr_api_key": "cle-de-test-e2e", "radarr_categories": [films],
+        "radarr_qualities": [4, 5]})
+    assert r.ok, r.text()
+    try:
+        page.goto("/")
+        card = page.locator('a[href^="/movie/"]').filter(has=page.get_by_role("button", name="Demander l'ajout")).first
+        card = page.locator(f'a[href="{card.get_attribute("href")}"]').first
+        card.hover()
+        url = page.url
+        card.get_by_role("button", name="Demander l'ajout").click()
+        expect(page.get_by_role("heading", name=re.compile("à Radarr"))).to_be_visible()
+        assert page.url == url  # la fiche ne s'est pas ouverte
+        assert page.locator("select").nth(1).locator("option").all_inner_texts() == ["1080p", "4k"]
+        page.locator("select").nth(1).select_option("5")
+        page.get_by_role("button", name="Envoyer", exact=True).click()
+        expect(card.get_by_role("button", name="Déjà demandé")).to_have_count(1)
+        assert page.url == url
+        assert [(b["rootFolderPath"], b["qualityProfileId"]) for b in _FakeRadarr.received] == [("/data/films", 5)]
+        assert page.errors == []
+    finally:
+        page.request.put("/api/settings", headers={"Origin": server["base"]}, data={"radarr_url": "", "radarr_api_key": "", "radarr_categories": []})
+        radarr.shutdown()

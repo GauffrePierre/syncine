@@ -66,3 +66,18 @@ def suggest(cats: list[dict], raw: dict) -> dict | None:
 
 def find(cats: list[dict], cat_id: str | None) -> dict | None:
     return next((c for c in complete(cats) if c["id"] == cat_id), None) if cat_id else None
+
+
+def qualities(s, kind: str) -> list[int]:
+    """Qualités proposées en acceptant une demande (ids de profils) ; liste vide = toutes."""
+    try:
+        ids = json.loads(getattr(s, f"{kind}_qualities") or "[]")
+    except ValueError:
+        return []
+    return [i for i in ids if isinstance(i, int)] if isinstance(ids, list) else []
+
+
+def offered(profiles: list[dict], allowed: list[int]) -> list[dict]:
+    """Qualités de la fenêtre d'envoi : celles cochées (toutes si aucune). La qualité par défaut de la catégorie
+    choisie s'y ajoute côté interface (nom fourni avec chaque catégorie)."""
+    return [p for p in profiles if p["id"] in set(allowed)] if allowed else profiles

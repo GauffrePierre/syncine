@@ -2,10 +2,13 @@
 
 import asyncio
 import hashlib
+import time
+from contextvars import ContextVar
 from datetime import date, timedelta
 
 import httpx
 
+from app.services import disk_cache
 from app.services.cache import MISS, cache
 from app.services.errors import ServiceError
 from app.services.http import http
@@ -15,6 +18,35 @@ API_BASE = "https://api.themoviedb.org/3"
 
 # Limite les appels simultanés (enrichissement de listes)
 _sem = asyncio.Semaphore(10)
+# Réponses gardées aussi sur disque : durée de vie d'au moins une heure (pas les recherches, très variées)
+DISK_MIN_TTL = 3600
+STALE_MEMORY_TTL = 300  # réponse périmée resservie depuis la mémoire le temps de son rafraîchissement
+_refreshing: set[tuple] = set()
+_tasks: set[asyncio.Task] = set()
+
+
+class _Pace:
+    """Débit maximal : requêtes espacées d'au moins 1/per_second. Sans verrou : la réservation d'un créneau se fait
+    sans attente, donc d'un seul tenant dans la boucle asyncio."""
+
+    def __init__(self, per_second: float):
+        self.interval = 1 / per_second
+        self.next = 0.0
+
+    async def wait(self) -> None:
+        now = time.monotonic()
+        start = max(now, self.next)
+        self.next = start + self.interval
+        if start > now:
+            await asyncio.sleep(start - now)
+
+
+# Limites de TMDB : environ 50 requêtes par seconde. SynCiné reste en dessous, et le travail de fond (pages
+# préparées d'avance, réponses périmées rafraîchies) va moins vite encore pour laisser la place aux pages ouvertes.
+_pace = _Pace(35)
+_background_pace = _Pace(8)
+background = ContextVar("tmdb_background", default=False)
+RETRY_AFTER_MAX = 10  # secondes : attente maximale après « trop de requêtes », avant un unique nouvel essai
 
 
 def img(path: str | None, size: str = "w500") -> str | None:
@@ -228,23 +260,63 @@ class TMDBClient:
         self._keyhash = hashlib.sha1(self.api_key.encode()).hexdigest()[:8]
 
     async def _get(self, path: str, ttl: int = 3600, **params) -> dict:
+        """Mémoire, puis disque (réponses gardées au-delà des redémarrages), puis TMDB. Réponse périmée trouvée sur
+        disque : servie tout de suite et rafraîchie en arrière-plan."""
         params.setdefault("language", self.language)  # language=None explicite => paramètre omis
         params = {k: v for k, v in params.items() if v is not None}
         key = ("tmdb", self._keyhash, path, tuple(sorted((k, str(v)) for k, v in params.items())))
         if ttl and (hit := cache.get(key)) is not MISS:
             return hit
+        if ttl >= DISK_MIN_TTL and (found := disk_cache.get(key)) is not None:
+            data, fresh = found
+            cache.set(key, data, ttl if fresh else STALE_MEMORY_TTL)
+            if not fresh:
+                self._refresh_later(key, path, ttl, params)
+            return data
+        return await self._fetch(key, path, ttl, params)
 
+    def _refresh_later(self, key: tuple, path: str, ttl: int, params: dict) -> None:
+        if key in _refreshing:
+            return
+        _refreshing.add(key)
+
+        async def refresh():
+            background.set(True)  # tâche à part : son contexte est une copie, la page n'est pas concernée
+            try:
+                await self._fetch(key, path, ttl, dict(params))
+            except ServiceError:
+                pass  # TMDB indisponible : la réponse périmée reste servie
+            finally:
+                _refreshing.discard(key)
+
+        task = asyncio.get_running_loop().create_task(refresh())
+        _tasks.add(task)
+        task.add_done_callback(_tasks.discard)
+
+    async def _fetch(self, key: tuple, path: str, ttl: int, params: dict) -> dict:
         headers = {"Accept": "application/json"}
         if self.api_key.startswith("eyJ"):  # jeton de lecture v4
             headers["Authorization"] = f"Bearer {self.api_key}"
         else:
             params["api_key"] = self.api_key
 
-        async with _sem:
+        for attempt in range(2):
+            if background.get():
+                await _background_pace.wait()
+            await _pace.wait()
+            async with _sem:
+                try:
+                    r = await http().get(API_BASE + path, params=params, headers=headers)
+                except httpx.HTTPError as e:
+                    raise ServiceError("tmdb", f"TMDB injoignable : {e.__class__.__name__}") from e
+            if r.status_code != 429 or attempt:
+                break
+            # Trop de requêtes : on attend ce que TMDB demande (borné), puis un seul nouvel essai
             try:
-                r = await http().get(API_BASE + path, params=params, headers=headers)
-            except httpx.HTTPError as e:
-                raise ServiceError("tmdb", f"TMDB injoignable : {e.__class__.__name__}") from e
+                delay = float(r.headers.get("Retry-After", 2))
+            except ValueError:
+                delay = 2
+            await asyncio.sleep(min(max(delay, 0.5), RETRY_AFTER_MAX))
         if r.status_code == 401:
             raise ServiceError("tmdb", "Clé API TMDB invalide", 401)
         if r.status_code == 404:
@@ -256,6 +328,8 @@ class TMDBClient:
         data = r.json()
         if ttl:
             cache.set(key, data, ttl)
+        if ttl >= DISK_MIN_TTL:
+            await asyncio.to_thread(disk_cache.set, key, data, ttl)
         return data
 
     # --- Listes -----------------------------------------------------------

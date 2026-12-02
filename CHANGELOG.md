@@ -4,6 +4,25 @@ Notable changes in each SynCiné version (named CinéSync up to 1.0.2). Each sec
 [GitHub Releases](https://github.com/GauffrePierre/syncine/releases). Docker image: `ghcr.io/gauffrepierre/syncine`
 (from 1.1.0). The database is migrated automatically when a new version starts.
 
+## 1.6.1 - 2026-12-02
+
+- Faster pages: TMDB answers are now kept on disk (`data/cache.db`, a separate file, not part of backups, safe to
+  delete). They survive restarts, and an outdated answer is shown at once and refreshed in the background. Tonight
+  needed more than 800 TMDB calls when its data had left the memory cache; it now needs almost none.
+- The server prepares the heavy pages ahead of time (Tonight, Discover's highlights and suggestions) for each active
+  account: 2 minutes after start-up, then every 3 hours.
+- TMDB limits respected: at most 35 requests per second (TMDB allows about 50), 8 per second for background work, and
+  a pause then one retry if TMDB answers "too many requests".
+- The Plex library list is shown at once and reloaded in the background (it used to be reloaded every 10 minutes
+  while the page waited).
+- Going back from a title page returns to the same place in the list. A tab you left keeps its data for 30 minutes.
+- Administrators: a small "Request" icon on posters (under the platform logos) for titles that are not in the
+  library. It opens the category and quality window without leaving the list; a clock shows titles already requested.
+- Radarr / Sonarr: choose which qualities are offered when sending (none ticked: all of them). A new category gets a
+  folder and quality at once, each incomplete category shows a warning, and the button for the usual categories says
+  which ones it adds.
+- Slow server requests (over 1 second) are written to the logs, to find what to speed up next.
+
 ## 1.6.0 - 2026-11-20
 
 - Radarr and Sonarr: SynCiné can now send accepted requests straight to Radarr (movies) and Sonarr (series), which

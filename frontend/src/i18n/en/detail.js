@@ -187,4 +187,5 @@ export default {
   "Sur": "On",
   "Sur {channel} (pas dans tes plateformes)": "On {channel} (not one of your services)",
   "Horaire : TVmaze": "Schedule: TVmaze",
+  'Déjà demandé': 'Already requested',
 }

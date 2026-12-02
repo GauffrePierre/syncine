@@ -22,6 +22,9 @@ def fresh():
     Base.metadata.drop_all(engine)
     init_db()
     cache.clear()
+    from app.services import disk_cache
+
+    disk_cache.clear()
     auth.login_limiter._fails.clear()
     auth.jellyfin_limiter._fails.clear()
     auth.jellyfin_device_limiter._fails.clear()

@@ -343,3 +343,23 @@ def test_admin_own_request_uses_the_category_and_quality_chosen_on_the_title_pag
     assert alice.get("/api/requests/choices/movie/604").status_code == 403
     r = alice.post("/api/requests", json={"tmdb_id": 604, "media_type": "movie", "title": "Matrix 2", "category": "docs", "quality_profile": 5}).json()
     assert r["request"]["status"] == "sent" and added[-1] == ("/data/films", 4)
+
+
+def test_only_the_chosen_qualities_are_offered_plus_the_category_default(fresh, monkeypatch):  # noqa: F811
+    admin = client()
+    setup_admin(admin)
+    spectacles = {**FILMS, "id": "spectacles", "name": "Spectacles", "rule": "standup", "quality_profile": 9}
+    _configure(radarr_categories=[FILMS, spectacles])
+
+    async def options(self):
+        return {"root_folders": [], "quality_profiles": [{"id": 4, "name": "1080p"}, {"id": 5, "name": "4k"}, {"id": 6, "name": "4k ou 1080p"},
+                                                        {"id": 9, "name": "Spectacles"}, {"id": 10, "name": "1080p – allègement"}]}
+
+    monkeypatch.setattr(ArrClient, "options", options)
+    assert admin.put("/api/settings", json={"radarr_qualities": [6, 5, 4, 5]}).json()["radarr_qualities"] == [4, 5, 6]
+    opts = admin.get("/api/requests/choices/movie/603").json()
+    assert [p["name"] for p in opts["quality_profiles"]] == ["1080p", "4k", "4k ou 1080p"]
+    assert {c["id"]: c["quality_name"] for c in opts["categories"]} == {"films": "1080p", "spectacles": "Spectacles"}
+    # Rien de coché : toutes les qualités
+    assert admin.put("/api/settings", json={"radarr_qualities": []}).status_code == 200
+    assert len(admin.get("/api/requests/choices/movie/603").json()["quality_profiles"]) == 5

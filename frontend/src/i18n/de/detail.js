@@ -187,4 +187,5 @@ export default {
   "Sur": "Auf",
   "Sur {channel} (pas dans tes plateformes)": "Auf {channel} (nicht unter deinen Plattformen)",
   "Horaire : TVmaze": "Sendezeit: TVmaze",
+  'Déjà demandé': 'Bereits angefragt',
 }

@@ -1,5 +1,6 @@
 import logging
 import mimetypes
+import time
 from contextlib import asynccontextmanager
 
 from urllib.parse import urlsplit
@@ -168,6 +169,22 @@ async def https_only_on_public_domain(request: Request, call_next):
 def _origin(url: str) -> str:
     u = urlsplit(url)
     return f"{u.scheme}://{u.netloc}".lower() if u.scheme and u.netloc else ""
+
+
+SLOW_REQUEST = 1.0  # secondes : au-delà, la requête est notée dans les journaux
+_timing_log = logging.getLogger("app.timing")
+
+
+@app.middleware("http")
+async def log_slow_requests(request: Request, call_next):
+    """Repère les pages lentes : durée des requêtes /api au-delà de SLOW_REQUEST (chemin seul, jamais les
+    paramètres, qui peuvent contenir une recherche)."""
+    start = time.perf_counter()
+    response = await call_next(request)
+    elapsed = time.perf_counter() - start
+    if elapsed > SLOW_REQUEST and request.url.path.startswith("/api/"):
+        _timing_log.warning("Requête lente : %s %s %.2f s", request.method, request.url.path, elapsed)
+    return response
 
 
 @app.middleware("http")

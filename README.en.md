@@ -266,7 +266,7 @@ In short, everything is set up in **Profile**, in this order:
    - **Letterboxd**: your username.
    - **Plex**: **Sign in with Plex**, then enter the code at plex.tv/link. SynCiné then finds the best connection to your server on its own.
    - **Jellyfin / Emby**: the server address as seen from SynCiné (local IP, not `localhost` under Docker) and an API key (Jellyfin: Dashboard → API Keys; Emby: Settings → API Keys).
-   - **Radarr / Sonarr**: their address as seen from SynCiné and their API key (Settings → General), then your categories (movies, shows, documentaries, concerts; series, cartoons, anime…), each with its folder and default quality. When you accept a request, SynCiné suggests the category from the title's genre, and you can change the category or the quality (1080p, 4K…).
+   - **Radarr / Sonarr**: their address as seen from SynCiné and their API key (Settings → General), then your categories (movies, shows, documentaries, concerts; series, cartoons, anime…), each with its folder and default quality. When you accept a request, SynCiné suggests the category from the title's genre, and you can change the category or the quality (1080p, 4K…). You also choose which qualities are offered when sending. An icon on posters lets the administrator request a title without opening its page.
    - **Seerr**: its address and API key (used for movies or series when Radarr or Sonarr is not set up).
 
 **Automatic sync** (the same watchlist everywhere, watched titles and ratings copied where they're missing) is in Profile → Sync. A preview shows what will change before you turn it on.

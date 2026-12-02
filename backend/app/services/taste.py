@@ -8,6 +8,7 @@ import asyncio
 from collections import Counter
 from dataclasses import dataclass, field
 
+from app.services import disk_cache
 from app.services.cache import MISS, cache
 from app.services.context import Ctx
 from app.services.errors import ServiceError
@@ -36,6 +37,11 @@ async def features(ctx: Ctx, media_type: str, tmdb_id: int) -> dict | None:
     key = ("tmdb", "features", media_type, tmdb_id)
     if (hit := cache.get(key)) is not MISS:
         return hit
+    # Aussi sur disque : après un redémarrage, le profil de goûts ne redemande pas des centaines de fiches
+    if (found := await asyncio.to_thread(disk_cache.get, key)) is not None:
+        out = _from_json(found[0])
+        cache.set(key, out, FEATURES_TTL)
+        return out
     try:
         raw = await ctx.tmdb.features_raw(media_type, tmdb_id)
     except ServiceError:
@@ -56,7 +62,13 @@ async def features(ctx: Ctx, media_type: str, tmdb_id: int) -> dict | None:
         "decade": int(year) // 10 * 10 if year.isdigit() else None,
     }
     cache.set(key, out, FEATURES_TTL)
+    await asyncio.to_thread(disk_cache.set, key, out, FEATURES_TTL)
     return out
+
+
+def _from_json(d: dict) -> dict:
+    """Caractéristiques relues du disque : en JSON, les identifiants des dictionnaires sont devenus du texte."""
+    return {**d, "makers": {int(k): v for k, v in (d.get("makers") or {}).items()}, "cast": {int(k): v for k, v in (d.get("cast") or {}).items()}}
 
 
 async def profile(ctx: Ctx, positives: list[dict], negatives: list[dict]) -> Profile | None:

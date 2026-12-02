@@ -15,6 +15,8 @@ const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
       staleTime: 5 * 60 * 1000,
+      // Données d'un onglet quitté gardées 30 min (5 par défaut) : y revenir l'affiche aussitôt, mise à jour en fond
+      gcTime: 30 * 60 * 1000,
       retry: (count, error) => count < 1 && !(error?.status >= 400 && error?.status < 500),
       refetchOnWindowFocus: false,
     },

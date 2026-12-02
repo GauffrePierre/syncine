@@ -1,5 +1,6 @@
-import { Suspense, useEffect } from 'react'
-import { Outlet, useLocation } from 'react-router'
+import { Suspense, useEffect, useLayoutEffect } from 'react'
+import { Outlet, useLocation, useNavigationType } from 'react-router'
+import { restoreScroll, saveScroll, savedScroll } from '../../lib/scrollMemory'
 import Sidebar from './Sidebar'
 import BottomBar from './BottomBar'
 import TopBar from './TopBar'
@@ -10,15 +11,31 @@ import Skeleton from '../ui/Skeleton'
 import { useUiStore } from '../../store/uiStore'
 
 export default function AppLayout() {
-  const { pathname } = useLocation()
+  const location = useLocation()
+  const navType = useNavigationType()
   const setSearchOpen = useUiStore((s) => s.setSearchOpen)
 
-  // Remonte en haut à chaque changement de page
-  // Bloc explicite : dans les navigateurs récents, scrollTo() renvoie une Promise,
-  // que React prendrait pour une fonction de nettoyage (et planterait)
-  useEffect(() => {
-    window.scrollTo(0, 0)
-  }, [pathname])
+  // Nouvelle page : en haut. Retour arrière (ou avant) : là où on l'avait laissée (fiche d'un film puis retour à
+  // la liste). La position est notée pendant le défilement, et plus du tout dès qu'on quitte la page (la page
+  // suivante, plus courte, ramènerait sinon la position vers le haut avant qu'on la note).
+  // Première page après un rechargement : son identifiant est toujours « default », d'où l'adresse en plus
+  const scrollKey = location.key === 'default' ? `default:${location.pathname}${location.search}` : location.key
+  useLayoutEffect(() => {
+    const key = scrollKey
+    const y = navType === 'POP' ? savedScroll(key) : undefined
+    if (y) restoreScroll(y)
+    else window.scrollTo(0, 0)
+    let frame = 0
+    const onScroll = () => {
+      cancelAnimationFrame(frame)
+      frame = requestAnimationFrame(() => saveScroll(key, window.scrollY))
+    }
+    window.addEventListener('scroll', onScroll, { passive: true })
+    return () => {
+      cancelAnimationFrame(frame)
+      window.removeEventListener('scroll', onScroll)
+    }
+  }, [scrollKey, navType])
 
   // Raccourcis : « / » ou Ctrl/Cmd+K ouvrent la recherche
   useEffect(() => {

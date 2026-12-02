@@ -38,8 +38,10 @@ class SettingsOut(BaseModel):
     seerr_url: str
     radarr_url: str
     radarr_categories: list[dict]
+    radarr_qualities: list[int]
     sonarr_url: str
     sonarr_categories: list[dict]
+    sonarr_qualities: list[int]
     letterboxd_username: str
     justwatch_enabled: bool
     cinemas: list[dict]
@@ -81,8 +83,10 @@ class SettingsOut(BaseModel):
             seerr_url=s.seerr_url if admin else "",
             radarr_url=s.radarr_url if admin else "",
             radarr_categories=arr_categories.load(s, "radarr") if admin else [],
+            radarr_qualities=arr_categories.qualities(s, "radarr") if admin else [],
             sonarr_url=s.sonarr_url if admin else "",
             sonarr_categories=arr_categories.load(s, "sonarr") if admin else [],
+            sonarr_qualities=arr_categories.qualities(s, "sonarr") if admin else [],
             letterboxd_username=s.letterboxd_username,
             justwatch_enabled=s.justwatch_enabled,
             cinemas=s.cinema_list,
@@ -138,9 +142,11 @@ class SettingsUpdate(BaseModel):
     radarr_url: Text | None = None
     radarr_api_key: Text | None = None
     radarr_categories: list[ArrCategory] | None = Field(default=None, max_length=20)
+    radarr_qualities: list[Annotated[int, Field(gt=0)]] | None = Field(default=None, max_length=50)
     sonarr_url: Text | None = None
     sonarr_api_key: Text | None = None
     sonarr_categories: list[ArrCategory] | None = Field(default=None, max_length=20)
+    sonarr_qualities: list[Annotated[int, Field(gt=0)]] | None = Field(default=None, max_length=50)
     # Pseudo Letterboxd (placé dans l'adresse du flux) : lettres, chiffres et tirets bas seulement
     letterboxd_username: Annotated[str, StringConstraints(strip_whitespace=True, pattern=r"^@?[A-Za-z0-9_]{0,40}$")] | None = None
     justwatch_enabled: bool | None = None

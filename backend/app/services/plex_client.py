@@ -3,6 +3,7 @@
 import asyncio
 import hashlib
 import re
+import time
 from datetime import datetime, timezone
 from urllib.parse import quote
 
@@ -16,6 +17,10 @@ IMAGE_PATH = re.compile(r"/library/[A-Za-z0-9_/-]{1,200}")  # /library/metadata/
 IMAGE_TYPES = ("image/jpeg", "image/png", "image/webp", "image/gif")
 
 _index_lock = asyncio.Lock()
+LIBRARY_FRESH = 600  # secondes : au-delà, la bibliothèque est relue en arrière-plan
+LIBRARY_KEEP = 7200  # et resservie en attendant, jusqu'à 2 h
+_reloading: set[tuple] = set()
+_tasks: set[asyncio.Task] = set()
 
 
 def _tmdb_id(m: dict) -> int | None:
@@ -123,13 +128,37 @@ class PlexClient:
         }
 
     async def library(self) -> list[dict]:
-        """Tous les films et séries, normalisés (cache 10 min)."""
+        """Tous les films et séries, normalisés. Relus toutes les 10 min ; entre-temps, et jusqu'à 2 h, la liste
+        gardée est servie aussitôt et relue en arrière-plan (la page n'attend pas Plex)."""
         key = ("plex", "library", self.url, self._ns)
         if (hit := cache.get(key)) is not MISS:
-            return hit
+            fetched, items = hit
+            if time.monotonic() - fetched > LIBRARY_FRESH:
+                self._reload_later(key)
+            return items
+        return await self._load_library(key)
+
+    def _reload_later(self, key: tuple) -> None:
+        if key in _reloading:
+            return
+        _reloading.add(key)
+
+        async def reload():
+            try:
+                await self._load_library(key, force=True)
+            except ServiceError:
+                pass  # Plex injoignable : l'ancienne liste reste servie
+            finally:
+                _reloading.discard(key)
+
+        task = asyncio.get_running_loop().create_task(reload())
+        _tasks.add(task)
+        task.add_done_callback(_tasks.discard)
+
+    async def _load_library(self, key: tuple, force: bool = False) -> list[dict]:
         async with _index_lock:
-            if (hit := cache.get(key)) is not MISS:
-                return hit
+            if not force and (hit := cache.get(key)) is not MISS:
+                return hit[1]
             sections, ident = await asyncio.gather(self.sections(), self.identity())
             results = await asyncio.gather(
                 *(self._get(f"/library/sections/{s['id']}/all", includeGuids=1) for s in sections)
@@ -139,7 +168,7 @@ class PlexClient:
                 for s, data in zip(sections, results)
                 for m in data.get("Metadata", [])
             ]
-            cache.set(key, items, 600)
+            cache.set(key, (time.monotonic(), items), LIBRARY_KEEP)
             return items
 
     async def recent_episodes(self, days: int = 2, limit: int = 100) -> list[dict]:

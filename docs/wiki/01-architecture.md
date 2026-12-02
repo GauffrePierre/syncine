@@ -88,7 +88,16 @@ Personal jobs go through `for_each_user(job)`: for every active account (admins 
 
 ## In-memory TTL cache
 
-`services/cache.py` defines `TTLCache` (max 5,000 entries) and a module-level `cache`. Keys are tuples whose **first element is the service name** (`"tmdb"`, `"trakt"`, `"plex"`…), so `cache.clear("trakt")` drops one service and `cache.clear()` drops everything. Clients pick a TTL per call (from 2 minutes for Seerr status to 7 days for TMDB genre lists). Per-account data is namespaced: Trakt keys include the account id, Plex keys include a hash of the token.
+`services/cache.py` defines `TTLCache` (max 5,000 entries, least recently used dropped first) and a module-level `cache`. Keys are tuples whose **first element is the service name** (`"tmdb"`, `"trakt"`, `"plex"`…), so `cache.clear("trakt")` drops one service and `cache.clear()` drops everything. Clients pick a TTL per call (from 2 minutes for Seerr status to 7 days for TMDB genre lists). Per-account data is namespaced: Trakt keys include the account id, Plex keys include a hash of the token.
+
+
+`TTLCache` drops the least recently **used** entry when full. Saving a server setting clears every service except TMDB, whose keys already hold the API key hash, language and parameters.
+
+### TMDB disk cache
+
+`services/disk_cache.py` keeps TMDB answers with a TTL of at least one hour (`DISK_MIN_TTL`) in `data/cache.db`, a separate SQLite file (zlib-compressed JSON). `TMDBClient._get` reads memory, then disk, then TMDB. An answer whose TTL has passed is still served for up to `MAX_STALE` (7 days) and refreshed in the background, so pages such as Tonight or suggestions (hundreds of TMDB calls per account) never wait on metadata after the first visit, even after a restart. The file holds only public TMDB data, is not part of backups, and can be deleted at any time; a daily job (`prune_disk_cache`) removes old answers. Every 3 hours (and 2 minutes after start-up) `warm_releases` also computes each active account's heavy pages (`warm_pages`: Tonight, Discover highlights and suggestions), so their TMDB answers are refreshed before anyone opens them. The taste profile's extracted features (`taste.features`) are kept on disk too. TMDB pace: 35 requests/s overall, 8/s for background work, one retry after a 429.
+
+The Plex library index (`PlexClient.library`) is reloaded after 10 minutes; until 2 hours, the kept list is served at once and reloaded in the background. Cache errors never fail a request.
 
 > Several pieces of state are in memory only: the cache, the login rate limiter, pending Plex PINs, service health and the last sync result. SynCiné is designed to run as **a single uvicorn worker**; do not scale it to several processes.
 

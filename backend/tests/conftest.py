@@ -30,6 +30,9 @@ def db():
     Base.metadata.drop_all(engine)
     init_db()
     cache.clear()
+    from app.services import disk_cache
+
+    disk_cache.clear()
     library_sync._failed_once.clear()  # dict par compte
     library_sync._pushed_to_account.clear()
     library_sync._last_pull.clear()

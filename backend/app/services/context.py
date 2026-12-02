@@ -35,8 +35,8 @@ GLOBAL_FIELDS = frozenset({
     "seerr_url", "seerr_api_key", "justwatch_enabled", "trakt_client_id", "trakt_client_secret", "youtube_api_key",
     "jellyfin_url", "jellyfin_public_url", "jellyfin_api_key", "jellyfin_server_id", "jellyfin_server_name", "jellyfin_kind",
     "admins_full_access",
-    "radarr_url", "radarr_api_key", "radarr_root_folder", "radarr_quality_profile", "radarr_categories",
-    "sonarr_url", "sonarr_api_key", "sonarr_root_folder", "sonarr_quality_profile", "sonarr_categories",
+    "radarr_url", "radarr_api_key", "radarr_root_folder", "radarr_quality_profile", "radarr_categories", "radarr_qualities",
+    "sonarr_url", "sonarr_api_key", "sonarr_root_folder", "sonarr_quality_profile", "sonarr_categories", "sonarr_qualities",
 })
 SHARED_ID = 1
 

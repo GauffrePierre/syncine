@@ -58,6 +58,8 @@ async def update_settings(body: SettingsUpdate, ctx: Ctx = Depends(get_ctx)):
             s.country_code = value.upper()
         elif field in ("notify_episode_via", "notify_movie_via", "notify_episode_when", "family_kids"):
             setattr(s, field, json.dumps(sorted(set(value))))
+        elif field in ("radarr_qualities", "sonarr_qualities"):
+            setattr(s, field, json.dumps(sorted(set(value))))
         elif field in ("radarr_categories", "sonarr_categories"):
             seen = set()  # identifiants uniques (le premier gagne)
             setattr(s, field, json.dumps([c for c in value if not (c["id"] in seen or seen.add(c["id"]))]))
@@ -73,7 +75,9 @@ async def update_settings(body: SettingsUpdate, ctx: Ctx = Depends(get_ctx)):
         s.trakt_token_expires_at = None
     ctx.db.commit()
     if ctx.server_admin and any(f in GLOBAL_FIELDS and v is not None for f, v in data.items()):
-        cache.clear()  # réglage du serveur modifié (un champ du serveur envoyé vide par un membre est ignoré)
+        # Réglage du serveur modifié (un champ du serveur envoyé vide par un membre est ignoré). Les fiches TMDB
+        # restent : leur clé contient déjà la clé API, la langue et le pays.
+        cache.clear(keep=("tmdb",))
     # Revérifie aussitôt les services en arrière-plan (sidebar et alertes à jour)
     _background.add(task := asyncio.create_task(health.check_all([ctx.user.id])))
     task.add_done_callback(_background.discard)

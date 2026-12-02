@@ -1,9 +1,7 @@
 import { useState } from 'react'
 import { useNavigate, useParams } from 'react-router'
 import { Check, ChevronLeft, Clapperboard, Clock, Download, Heart, Play, Star, X } from 'lucide-react'
-import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { requestStatus, requests } from '../services/requests'
-import { toast } from '../store/uiStore'
+import { requestStatus } from '../services/requests'
 import Poster from '../components/media/Poster'
 import MediaRow from '../components/media/MediaRow'
 import Availability from '../components/media/detail/Availability'
@@ -34,8 +32,7 @@ import { currentLocale, fmtNumber, useT } from '../i18n'
 import WatchlistButton from '../components/ui/WatchlistButton'
 import { SourceChips } from './Watchlist'
 import WatchLink from '../components/ui/WatchLink'
-import AcceptRequest from '../components/profile/AcceptRequest'
-import { useIsAdmin } from '../hooks/useAuth'
+import { useRequestTitle } from '../hooks/useRequestTitle'
 
 function RatingPill({ label, value, sub, color }) {
   return (
@@ -52,32 +49,7 @@ function RatingPill({ label, value, sub, color }) {
 // « Demander l'ajout » : via Seerr si connecté, sinon en attente pour l'administrateur
 function RequestButton({ d }) {
   const t = useT()
-  const qc = useQueryClient()
-  const isAdmin = useIsAdmin()
-  const [choosing, setChoosing] = useState(false) // administrateur : catégorie et qualité Radarr / Sonarr avant l'envoi
-  const [checking, setChecking] = useState(false)
-  const ask = async () => {
-    if (!isAdmin) return create.mutate()
-    setChecking(true)
-    try {
-      const c = await qc.fetchQuery({ queryKey: ['request-choices', d.media_type, d.id], queryFn: () => requests.choices(d.media_type, d.id) })
-      if (c.destination === 'radarr' || c.destination === 'sonarr') setChoosing(true)
-      else create.mutate()
-    } catch {
-      create.mutate() // choix indisponibles : envoi avec la catégorie proposée
-    } finally {
-      setChecking(false)
-    }
-  }
-  const create = useMutation({
-    mutationFn: () => requests.create(d),
-    onSuccess: (r) => {
-      toast(t(r.message || 'Demande déjà en cours'), 'success')
-      qc.invalidateQueries({ queryKey: ['media'] })
-      qc.invalidateQueries({ queryKey: ['requests'] })
-    },
-    onError: (e) => toast(e.message, 'error'),
-  })
+  const { ask, busy, dialog } = useRequestTitle(d)
   const seerrState = d.seerr?.configured && ['pending', 'processing', 'partially_available', 'available'].includes(d.seerr.status) ? d.seerr : null
   const req = d.request
   if (seerrState || req) {
@@ -102,7 +74,7 @@ function RequestButton({ d }) {
         size="sm"
         variant="primary"
         icon={Download}
-        loading={create.isPending || checking}
+        loading={busy}
         onClick={ask}
         className="ml-1 !h-7 !px-2.5"
         title={
@@ -117,7 +89,7 @@ function RequestButton({ d }) {
       >
         {d.in_theaters ? t("Demander l'ajout quand il sortira") : t("Demander l'ajout")}
       </Button>
-      {choosing && <AcceptRequest item={d} onClose={() => setChoosing(false)} />}
+      {dialog}
     </>
   )
 }

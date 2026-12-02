@@ -3,6 +3,7 @@ import { Clapperboard, Star } from 'lucide-react'
 import Poster from './Poster'
 import PlatformBadge, { PlexBadge } from '../ui/PlatformBadge'
 import PosterActions from './PosterActions'
+import RequestShortcut from './RequestShortcut'
 import { useSettings } from '../../hooks/useMedia'
 import { sortProviders } from '../../lib/platforms'
 import { detailPath, formatShortDate, mediaLabel } from '../../lib/format'
@@ -62,6 +63,7 @@ export default function MediaCard({ item, fluid = false, meta = 'default', foote
             </span>
           )}
         </div>
+        {item.id && <RequestShortcut item={item} />}
         {item.id && <PosterActions item={item} />}
       </div>
       <div className="mt-2 px-0.5">

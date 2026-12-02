@@ -28,6 +28,12 @@ export default function AcceptRequest({ request, item, onClose }) {
   const [category, setCategory] = useState('')
   const [quality, setQuality] = useState(0)
   const cats = data?.categories || []
+  // Qualités proposées, plus la qualité par défaut de la catégorie choisie si elle n'y est pas
+  const current = cats.find((c) => c.id === category)
+  const profiles = [...(data?.quality_profiles || [])]
+  if (current?.quality_profile && !profiles.some((p) => p.id === current.quality_profile)) {
+    profiles.unshift({ id: current.quality_profile, name: current.quality_name || t('Qualité de la catégorie') })
+  }
   const pick = (id) => {
     setCategory(id)
     setQuality(cats.find((c) => c.id === id)?.quality_profile || 0)
@@ -69,11 +75,11 @@ export default function AcceptRequest({ request, item, onClose }) {
               ))}
             </select>
           </label>
-          {data.quality_profiles?.length > 0 && (
+          {profiles.length > 0 && (
             <label className="block">
               <span className="mb-1.5 block text-xs font-medium text-text2">{t('Qualité')}</span>
               <select value={quality} onChange={(e) => setQuality(Number(e.target.value))} className={input}>
-                {data.quality_profiles.map((p) => (
+                {profiles.map((p) => (
                   <option key={p.id} value={p.id}>
                     {p.name}
                   </option>

@@ -266,7 +266,7 @@ En résumé, tout se règle dans **Profil**, dans cet ordre :
    - **Letterboxd** : ton nom d'utilisateur.
    - **Plex** : **Se connecter avec Plex**, puis le code à saisir sur plex.tv/link. SynCiné trouve ensuite tout seul la meilleure connexion à ton serveur.
    - **Jellyfin / Emby** : l'adresse du serveur vue depuis SynCiné (IP locale, pas `localhost` en Docker) et une clé API (Jellyfin : Tableau de bord → Clés API ; Emby : Paramètres → Clés API).
-   - **Radarr / Sonarr** : leur adresse vue depuis SynCiné et leur clé API (Settings → General), puis tes catégories (films, spectacles, reportages, concerts ; séries, dessins animés, animes…), chacune avec son dossier et sa qualité par défaut. En acceptant une demande, SynCiné propose la catégorie d'après le genre du titre, et tu peux changer la catégorie ou la qualité (1080p, 4K…).
+   - **Radarr / Sonarr** : leur adresse vue depuis SynCiné et leur clé API (Settings → General), puis tes catégories (films, spectacles, reportages, concerts ; séries, dessins animés, animes…), chacune avec son dossier et sa qualité par défaut. En acceptant une demande, SynCiné propose la catégorie d'après le genre du titre, et tu peux changer la catégorie ou la qualité (1080p, 4K…). Tu choisis aussi les qualités proposées à l'envoi. Une icône sur les affiches permet à l'administrateur de demander un titre sans ouvrir sa fiche.
    - **Seerr** : son adresse et sa clé API (utilisé pour les films ou les séries quand Radarr ou Sonarr n'est pas réglé).
 
 La **synchronisation automatique** (watchlist identique partout, vus et notes recopiés là où ils manquent) se règle dans Profil → Synchronisation. Un aperçu montre ce qui va changer avant de l'activer.

@@ -146,11 +146,13 @@ async def _choices(ctx: Ctx, media_type: str, tmdb_id: int) -> dict:
         profiles = (await arr.options())["quality_profiles"]
     except ServiceError:
         profiles = []  # liste indisponible : la qualité de la catégorie reste utilisable
+    names = {p["id"]: p["name"] for p in profiles}
     return {
         "destination": dest,
-        "categories": [{"id": c["id"], "name": c["name"], "quality_profile": c["quality_profile"]} for c in cats],
+        "categories": [{"id": c["id"], "name": c["name"], "quality_profile": c["quality_profile"],
+                        "quality_name": names.get(c["quality_profile"], "")} for c in cats],
         "suggested": suggested["id"] if suggested else None,
-        "quality_profiles": profiles,
+        "quality_profiles": arr_categories.offered(profiles, arr_categories.qualities(ctx.settings, dest)),
     }
 
 

@@ -50,6 +50,9 @@ export default function ArrOptions({ kind, settings, configured }) {
   const savedJson = JSON.stringify(settings?.[`${kind}_categories`] || [])
   const saved = JSON.parse(savedJson)
   const [cats, setCats] = useState(saved)
+  const savedQualities = JSON.stringify(settings?.[`${kind}_qualities`] || [])
+  const [qualities, setQualities] = useState(JSON.parse(savedQualities)) // vide = toutes proposées
+  useEffect(() => setQualities(JSON.parse(savedQualities)), [savedQualities])
   // Modifications en cours gardées tant que les catégories enregistrées ne changent pas (autre réglage enregistré,
   // réglages relus…) : seul un nouvel enregistrement de ces catégories les remplace
   useEffect(() => setCats(JSON.parse(savedJson)), [savedJson])
@@ -64,14 +67,18 @@ export default function ArrOptions({ kind, settings, configured }) {
   if (error) return <p className="text-xs text-red-400">{t(error.message)}</p>
 
   const name = kind === 'radarr' ? 'Radarr' : 'Sonarr'
-  const dirty = JSON.stringify(cats) !== JSON.stringify(saved)
+  const dirty = JSON.stringify(cats) !== JSON.stringify(saved) || JSON.stringify([...qualities].sort((a, b) => a - b)) !== savedQualities
+  const toggleQuality = (id) => setQualities((list) => (list.includes(id) ? list.filter((x) => x !== id) : [...list, id]))
   const set = (id, patch) => setCats((list) => list.map((c) => (c.id === id ? { ...c, ...patch } : c)))
-  const add = (catName = '', rule = 'default') => ({ id: newId(), name: catName, rule, root_folder: data.root_folders[0]?.path || '', quality_profile: 0 })
-  const addPresets = () =>
-    setCats((list) => [...list, ...PRESETS[kind].filter(([, rule]) => !list.some((c) => c.rule === rule)).map(([n, rule]) => add(t(n), rule))])
+  // Nouvelle catégorie : premier dossier et première qualité proposée, pour qu'elle soit utilisable tout de suite
+  const firstQuality = qualities.find((id) => data.quality_profiles.some((p) => p.id === id)) || data.quality_profiles[0]?.id || 0
+  const add = (catName = '', rule = 'default') => ({ id: newId(), name: catName, rule, root_folder: data.root_folders[0]?.path || '', quality_profile: firstQuality })
+  // Catégories habituelles encore absentes (un genre déjà couvert n'est pas proposé à nouveau)
+  const missing = PRESETS[kind].filter(([, rule]) => !cats.some((c) => c.rule === rule))
+  const addPresets = () => setCats((list) => [...list, ...missing.map(([n, rule]) => add(t(n), rule))])
   const save = async () => {
     const clean = cats.filter((c) => c.name.trim())
-    await update.mutateAsync({ [`${kind}_categories`]: clean })
+    await update.mutateAsync({ [`${kind}_categories`]: clean, [`${kind}_qualities`]: qualities })
     toast(t('Catégories enregistrées'), 'success')
   }
   const incomplete = !cats.some((c) => c.name.trim() && c.root_folder && c.quality_profile)
@@ -123,15 +130,30 @@ export default function ArrOptions({ kind, settings, configured }) {
               </select>
             </label>
           </div>
+          {!(c.root_folder && c.quality_profile) && (
+            <p className="text-xs text-amber-500">{t('Choisis le dossier et la qualité : sinon cette catégorie n’est pas proposée à l’envoi.')}</p>
+          )}
         </div>
       ))}
+      <div className="rounded-xl border border-line bg-bg p-3">
+        <p className="text-xs font-medium text-text2">{t('Qualités proposées à l’envoi')}</p>
+        <p className="mb-2 text-[11px] text-text3">{t('Aucune cochée : toutes. La qualité par défaut de la catégorie reste toujours proposée.')}</p>
+        <div className="flex flex-wrap gap-x-4 gap-y-1.5">
+          {data.quality_profiles.map((p) => (
+            <label key={p.id} className="flex items-center gap-1.5 text-sm">
+              <input type="checkbox" checked={qualities.includes(p.id)} onChange={() => toggleQuality(p.id)} className="h-4 w-4" />
+              {p.name}
+            </label>
+          ))}
+        </div>
+      </div>
       <div className="flex flex-wrap gap-2">
         <Button size="sm" variant="ghost" icon={Plus} onClick={() => setCats((list) => [...list, add()])}>
           {t('Ajouter une catégorie')}
         </Button>
-        {PRESETS[kind].some(([, rule]) => !cats.some((c) => c.rule === rule)) && (
+        {missing.length > 0 && (
           <Button size="sm" variant="ghost" onClick={addPresets}>
-            {kind === 'radarr' ? t('Ajouter films, spectacles, reportages, concerts') : t('Ajouter séries, dessins animés, animes, reportages')}
+            {t('Ajouter : {names}', { names: missing.map(([n]) => t(n)).join(', ') })}
           </Button>
         )}
         {dirty && (

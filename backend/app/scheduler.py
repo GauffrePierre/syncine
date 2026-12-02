@@ -270,9 +270,36 @@ async def episodes_one(ctx: Ctx) -> dict:
     return {"checked": len(shows), "created": created}
 
 
+async def warm_pages(ctx: Ctx) -> list[str]:
+    """Pages lourdes calculées d'avance (Pour ce soir, carrousel et suggestions de Découvrir) : leurs fiches TMDB
+    sont rafraîchies dans le cache disque avant qu'on ouvre la page. Aucune n'écrit en base. Renvoie les pages en échec."""
+    from app.routers.media import highlights
+    from app.routers.tonight import tonight
+    from app.services.suggestions import suggestions
+
+    pages = {
+        "tonight": lambda: tonight(media_type="all", max_runtime=None, mood=None, sort="relevance", seen="unseen", tz_offset_min=0,
+                                   with_user=None, with_users=None, kids=False, ctx=ctx),
+        "highlights": lambda: highlights(ctx=ctx),
+        "suggestions": lambda: suggestions(ctx, "all", 20),
+    }
+    from app.services import tmdb_client
+
+    tmdb_client.background.set(True)  # débit réduit vers TMDB : les pages ouvertes passent avant
+    failed = []
+    for name, page in pages.items():
+        try:
+            await page()
+        except Exception:  # une page en échec n'empêche pas les autres
+            log.warning("Préparation de la page %s impossible (compte %s)", name, ctx.user.id, exc_info=True)
+            ctx.db.rollback()
+            failed.append(name)
+    return failed
+
+
 async def warm_releases() -> dict:
     """Sorties récentes des watchlists et infos de tri (notes, dates), calculées d'avance : Découvrir et les tris
-s'affichent sans attendre TMDB ni plex.tv."""
+s'affichent sans attendre TMDB ni plex.tv. Puis les pages lourdes (warm_pages)."""
     from app.services.suggestions import watchlist_releases
 
     from app.services.sorting import fill_info
@@ -286,7 +313,10 @@ s'affichent sans attendre TMDB ni plex.tv."""
             await taste.profile(ctx, *signals(ctx, ["movie", "tv"]))
         # Infos de tri de la watchlist (sortie, notes TMDB, critique et public), par lots de 150
         rows = [r for r in ctx.db.execute(select(MediaState)).scalars() if r.in_watchlist]
-        return {"releases": n, "info": await fill_info(ctx, rows)}
+        out = {"releases": n, "info": await fill_info(ctx, rows)}
+        if not ctx.tmdb.is_mock:
+            out["pages_failed"] = await warm_pages(ctx)
+        return out
 
     return await for_each_user(one)
 
@@ -304,6 +334,15 @@ async def daily_backup() -> dict | None:
     return await asyncio.to_thread(backup.run_automatic, enabled, keep)
 
 
+async def prune_disk_cache() -> int:
+    """Cache des réponses TMDB sur disque : retire les réponses trop anciennes."""
+    import asyncio
+
+    from app.services import disk_cache
+
+    return await asyncio.to_thread(disk_cache.prune)
+
+
 def start_scheduler() -> None:
     from app.services.health import check_all
 
@@ -315,6 +354,7 @@ def start_scheduler() -> None:
         (check_new_episodes, {"hours": 6}, now + timedelta(minutes=3), "new_episodes"),
         (daily_backup, {"hours": 1}, now + timedelta(minutes=10), "db_backup"),
         (warm_releases, {"hours": 3}, now + timedelta(minutes=2), "watchlist_releases"),
+        (prune_disk_cache, {"hours": 24}, now + timedelta(minutes=30), "disk_cache_prune"),
     ]
     for func, interval, first, job_id in jobs:
         scheduler.add_job(func, "interval", **interval, next_run_time=first, id=job_id, replace_existing=True, max_instances=1, coalesce=True)

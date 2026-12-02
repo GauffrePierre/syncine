@@ -443,8 +443,6 @@ export default {
   'Proposée pour': 'Vorgeschlagen für',
   'Qualité par défaut': 'Standardqualität',
   'Ajouter une catégorie': 'Kategorie hinzufügen',
-  'Ajouter films, spectacles, reportages, concerts': 'Filme, Shows, Dokumentationen, Konzerte hinzufügen',
-  'Ajouter séries, dessins animés, animes, reportages': 'Serien, Zeichentrick, Anime, Dokumentationen hinzufügen',
   'Crée au moins une catégorie avec son dossier et sa qualité : en attendant, les demandes ne partent pas vers {name}.': 'Lege mindestens eine Kategorie mit Ordner und Qualität an: bis dahin werden keine Anfragen an {name} gesendet.',
   'Documentaires': 'Dokumentationen',
   'Musique, concerts': 'Musik, Konzerte',
@@ -460,4 +458,9 @@ export default {
   'Envoyer': 'Senden',
   'Films (tout le reste)': 'Filme (alles andere)',
   'Séries (tout le reste)': 'Serien (alles andere)',
+  'Qualité de la catégorie': 'Qualität der Kategorie',
+  'Qualités proposées à l’envoi': 'Beim Senden angebotene Qualitäten',
+  'Aucune cochée : toutes. La qualité par défaut de la catégorie reste toujours proposée.': 'Keine angekreuzt: alle. Die Standardqualität der Kategorie wird immer angeboten.',
+  'Ajouter : {names}': 'Hinzufügen: {names}',
+  'Choisis le dossier et la qualité : sinon cette catégorie n’est pas proposée à l’envoi.': 'Wähle Ordner und Qualität: sonst wird diese Kategorie beim Senden nicht angeboten.',
 }

@@ -69,6 +69,9 @@ class UserSettings(Base):
     # Catégories (JSON : id, name, rule, root_folder, quality_profile) ; remplacent le dossier et la qualité uniques
     radarr_categories: Mapped[str] = mapped_column(Text, default="[]")
     sonarr_categories: Mapped[str] = mapped_column(Text, default="[]")
+    # Qualités proposées en acceptant une demande (JSON : ids de profils) ; vide = toutes
+    radarr_qualities: Mapped[str] = mapped_column(Text, default="[]")
+    sonarr_qualities: Mapped[str] = mapped_column(Text, default="[]")
 
     # Letterboxd (RSS public)
     letterboxd_username: Mapped[str] = mapped_column(String, default="")
