@@ -135,6 +135,7 @@ Regenerate: see `docs/ai/recipes.md` → *Regenerate this file*.
 | GET | `/api/plex/sections/{section_id}/items` | `section_items` | session |  |
 | GET | `/api/plex/search` | `search` | session |  |
 | GET | `/api/plex/status/{media_type}/{tmdb_id}` | `status` | session |  |
+| GET | `/api/plex/quality/{media_type}/{tmdb_id}` | `quality` | session | file quality from the account's Plex (`services/media_quality.py`) |
 | GET | `/api/plex/image` | `image` | session |  |
 | POST | `/api/plex/auth/pin` | `auth_pin` | admin | Étape 1 : crée un code. "link" : à saisir sur plex.tv/link. "window" : fenêtre app.plex.tv. |
 | POST | `/api/plex/auth/pin/{pin_id}` | `auth_check` | admin | Étape 2 (interrogée en boucle) : une fois connecté, renvoie la liste de tes serveurs. |
@@ -160,6 +161,8 @@ Regenerate: see `docs/ai/recipes.md` → *Regenerate this file*.
 | Method | Path | Handler | Access | Notes |
 |---|---|---|---|---|
 | GET | `/api/arr/{kind}/options` | `options` | server admin | Radarr / Sonarr root folders and quality profiles |
+| GET | `/api/arr/title/{media_type}/{tmdb_id}` | `title_quality` | server admin | title in Radarr / Sonarr: current profile, files or seasons, offered profiles |
+| POST | `/api/arr/title/{media_type}/{tmdb_id}/quality` | `change_quality` | server admin | new profile + search; `replace` deletes current files (chosen seasons) first |
 
 ## `search.py`
 

@@ -121,6 +121,74 @@ class ArrClient:
         await self._req("POST", "/series", json=body)
         return "added"
 
+    # --- Changer la qualité d'un titre déjà présent --------------------------------------------
+
+    async def movie_state(self, tmdb_id: int) -> dict:
+        """Film dans Radarr : profil de qualité et fichier actuels."""
+        found = await self._req("GET", "/movie", params={"tmdbId": tmdb_id}) or []
+        if not found:
+            return {"present": False}
+        m = found[0]
+        f = m.get("movieFile") or {}
+        return {"present": True, "quality_profile": m.get("qualityProfileId"),
+                "files": [_file(f)] if m.get("hasFile") and f else []}
+
+    async def series_state(self, tvdb_id: int) -> dict:
+        """Série dans Sonarr : profil de qualité, et saisons avec leur nombre d'épisodes téléchargés."""
+        found = await self._req("GET", "/series", params={"tvdbId": tvdb_id}) or []
+        if not found:
+            return {"present": False}
+        sr = found[0]
+        seasons = [{"number": x["seasonNumber"], "files": (x.get("statistics") or {}).get("episodeFileCount", 0),
+                    "episodes": (x.get("statistics") or {}).get("totalEpisodeCount", 0)}
+                   for x in sr.get("seasons", []) if x.get("seasonNumber", 0) > 0]
+        return {"present": True, "quality_profile": sr.get("qualityProfileId"), "seasons": seasons}
+
+    async def change_movie_quality(self, tmdb_id: int, quality_profile: int, replace: bool) -> dict:
+        """Nouveau profil de qualité, puis recherche. replace : le fichier actuel est supprimé d'abord, pour qu'un
+        fichier de la nouvelle qualité le remplace même si elle est « moins bonne » (Radarr ne cherche sinon que mieux)."""
+        found = await self._req("GET", "/movie", params={"tmdbId": tmdb_id}) or []
+        if not found:
+            raise ServiceError(self.kind, "Ce film n'est pas dans Radarr", 404)
+        movie = found[0]
+        await self._req("PUT", f"/movie/{movie['id']}", json={**movie, "qualityProfileId": quality_profile, "monitored": True})
+        deleted = 0
+        if replace and movie.get("hasFile") and (movie.get("movieFile") or {}).get("id"):
+            await self._req("DELETE", f"/moviefile/{movie['movieFile']['id']}")
+            deleted = 1
+        await self._command("MoviesSearch", movieIds=[movie["id"]])
+        return {"deleted": deleted}
+
+    async def change_series_quality(self, tvdb_id: int, quality_profile: int, replace: bool, seasons: list[int] | None = None) -> dict:
+        """Nouveau profil de qualité pour la série, puis recherche des saisons choisies (toutes si None). replace :
+        leurs fichiers sont supprimés d'abord, pour être remplacés."""
+        found = await self._req("GET", "/series", params={"tvdbId": tvdb_id}) or []
+        if not found:
+            raise ServiceError(self.kind, "Cette série n'est pas dans Sonarr", 404)
+        series = found[0]
+        chosen = {x["seasonNumber"] for x in series.get("seasons", []) if x.get("seasonNumber", 0) > 0 and (seasons is None or x["seasonNumber"] in seasons)}
+        for x in series.get("seasons", []):
+            if x.get("seasonNumber") in chosen:
+                x["monitored"] = True
+        await self._req("PUT", f"/series/{series['id']}", json={**series, "qualityProfileId": quality_profile, "monitored": True})
+        deleted = 0
+        if replace:
+            files = await self._req("GET", "/episodefile", params={"seriesId": series["id"]}) or []
+            ids = [f["id"] for f in files if f.get("seasonNumber") in chosen]
+            if ids:
+                await self._req("DELETE", "/episodefile/bulk", json={"episodeFileIds": ids})
+                deleted = len(ids)
+        if seasons is None:
+            await self._command("SeriesSearch", seriesId=series["id"])
+        else:
+            for n in sorted(chosen):
+                await self._command("SeasonSearch", seriesId=series["id"], seasonNumber=n)
+        return {"deleted": deleted}
+
+
+def _file(f: dict) -> dict:
+    return {"quality": ((f.get("quality") or {}).get("quality") or {}).get("name"), "size_gb": round((f.get("size") or 0) / 1e9, 1) or None}
+
 
 def _reason(r: httpx.Response) -> str:
     """Motif renvoyé par Radarr / Sonarr (liste d'erreurs de validation ou message), court."""

@@ -124,6 +124,7 @@ This is the heart of SynCiné: suggestions built from **everything you've watche
 **For the family (server edition)**
 - One administrator and an account for each member: everyone has their own watchlist, ratings, history and services.
 - Sign in with a password, or with a Plex or Jellyfin / Emby account the administrator has allowed (with Jellyfin, through a **Quick Connect** code, without typing the Jellyfin password).
+- **File quality**: the page of a title in your Plex library shows its resolution (4K, 1080p…), HDR or Dolby Vision, codec, audio (format, channels, Atmos) and audio and subtitle languages.
 - **Add requests**: queued for the administrator. An accepted request goes to **Radarr** (movies) or **Sonarr** (series), which download it, or to Seerr. Allowed members are accepted without approval.
 - **Family** (if each person wants to): “The family loved” in Discover, filterable by member, and a **group evening** in Tonight: pick who's watching (your common watchlists, then what you'd all like).
 - **With the kids**: set the ages of the household's children in Preferences (3-6, 7-10, 11-14); “With the kids” in Tonight keeps only titles for their age.
@@ -266,7 +267,7 @@ In short, everything is set up in **Profile**, in this order:
    - **Letterboxd**: your username.
    - **Plex**: **Sign in with Plex**, then enter the code at plex.tv/link. SynCiné then finds the best connection to your server on its own.
    - **Jellyfin / Emby**: the server address as seen from SynCiné (local IP, not `localhost` under Docker) and an API key (Jellyfin: Dashboard → API Keys; Emby: Settings → API Keys).
-   - **Radarr / Sonarr**: their address as seen from SynCiné and their API key (Settings → General), then your categories (movies, shows, documentaries, concerts; series, cartoons, anime…), each with its folder and default quality. When you accept a request, SynCiné suggests the category from the title's genre, and you can change the category or the quality (1080p, 4K…). You also choose which qualities are offered when sending. An icon on posters lets the administrator request a title without opening its page.
+   - **Radarr / Sonarr**: their address as seen from SynCiné and their API key (Settings → General), then your categories (movies, shows, documentaries, concerts; series, cartoons, anime…), each with its folder and default quality. When you accept a request, SynCiné suggests the category from the title's genre, and you can change the category or the quality (1080p, 4K…). You also choose which qualities are offered when sending. An icon on posters lets the administrator request a title without opening its page. On the page of a title already downloaded, the administrator can change its quality and download it again (replacing the files if wanted).
    - **Seerr**: its address and API key (used for movies or series when Radarr or Sonarr is not set up).
 
 **Automatic sync** (the same watchlist everywhere, watched titles and ratings copied where they're missing) is in Profile → Sync. A preview shows what will change before you turn it on.

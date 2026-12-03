@@ -124,6 +124,7 @@ C'est le cœur de SynCiné : des suggestions construites à partir de **tous tes
 **En famille (version serveur)**
 - Un administrateur et des comptes pour chaque membre : chacun a sa watchlist, ses notes, son historique, ses services.
 - Connexion par mot de passe, ou avec un compte Plex ou Jellyfin / Emby autorisé par l'administrateur (avec Jellyfin, par un code **Quick Connect**, sans saisir le mot de passe Jellyfin).
+- **Qualité des fichiers** : la fiche d'un titre de ta bibliothèque Plex indique sa définition (4K, 1080p…), le HDR ou Dolby Vision, le codec, l'audio (format, canaux, Atmos) et les langues audio et sous-titres.
 - **Demandes d'ajout** : placées dans une file que l'administrateur traite. Une demande acceptée part vers **Radarr** (films) ou **Sonarr** (séries), qui la téléchargent, ou vers Seerr. Les membres autorisés sont acceptés sans validation.
 - **En famille** (si chacun le veut) : « La famille a aimé » dans Découvrir, filtrable par membre, et une soirée **à plusieurs** dans Pour ce soir : choisis avec qui tu regardes (vos watchlists en commun, puis ce qui vous plairait à tous).
 - **Avec les enfants** : indique l’âge des enfants du foyer dans Préférences (3-6, 7-10, 11-14 ans) ; « Avec les enfants » dans Pour ce soir ne garde que des titres de leur âge.
@@ -266,7 +267,7 @@ En résumé, tout se règle dans **Profil**, dans cet ordre :
    - **Letterboxd** : ton nom d'utilisateur.
    - **Plex** : **Se connecter avec Plex**, puis le code à saisir sur plex.tv/link. SynCiné trouve ensuite tout seul la meilleure connexion à ton serveur.
    - **Jellyfin / Emby** : l'adresse du serveur vue depuis SynCiné (IP locale, pas `localhost` en Docker) et une clé API (Jellyfin : Tableau de bord → Clés API ; Emby : Paramètres → Clés API).
-   - **Radarr / Sonarr** : leur adresse vue depuis SynCiné et leur clé API (Settings → General), puis tes catégories (films, spectacles, reportages, concerts ; séries, dessins animés, animes…), chacune avec son dossier et sa qualité par défaut. En acceptant une demande, SynCiné propose la catégorie d'après le genre du titre, et tu peux changer la catégorie ou la qualité (1080p, 4K…). Tu choisis aussi les qualités proposées à l'envoi. Une icône sur les affiches permet à l'administrateur de demander un titre sans ouvrir sa fiche.
+   - **Radarr / Sonarr** : leur adresse vue depuis SynCiné et leur clé API (Settings → General), puis tes catégories (films, spectacles, reportages, concerts ; séries, dessins animés, animes…), chacune avec son dossier et sa qualité par défaut. En acceptant une demande, SynCiné propose la catégorie d'après le genre du titre, et tu peux changer la catégorie ou la qualité (1080p, 4K…). Tu choisis aussi les qualités proposées à l'envoi. Une icône sur les affiches permet à l'administrateur de demander un titre sans ouvrir sa fiche. Sur la fiche d'un titre déjà téléchargé, l'administrateur peut changer sa qualité et relancer le téléchargement (fichiers remplacés s'il le souhaite).
    - **Seerr** : son adresse et sa clé API (utilisé pour les films ou les séries quand Radarr ou Sonarr n'est pas réglé).
 
 La **synchronisation automatique** (watchlist identique partout, vus et notes recopiés là où ils manquent) se règle dans Profil → Synchronisation. Un aperçu montre ce qui va changer avant de l'activer.

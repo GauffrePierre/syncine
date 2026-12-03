@@ -191,6 +191,21 @@ class PlexClient:
                 })
         return out
 
+    async def quality(self, rating_key: str, media_type: str) -> dict:
+        """Qualité des fichiers d'un titre (voir media_quality) : versions d'un film, groupes d'épisodes d'une série."""
+        from app.services import media_quality
+
+        if not str(rating_key).isdigit():
+            raise ServiceError("plex", "Titre introuvable dans Plex", 404)
+        if media_type == "movie":
+            data = await self._get(f"/library/metadata/{rating_key}", ttl=3600)
+            return media_quality.movie((data.get("Metadata") or [{}])[0])
+        leaves = (await self._get(f"/library/metadata/{rating_key}/allLeaves", ttl=3600)).get("Metadata") or []
+        keys = media_quality.samples(leaves)
+        found = await asyncio.gather(*(self._get(f"/library/metadata/{k}", ttl=3600) for k in keys), return_exceptions=True)
+        details = {k: (d.get("Metadata") or [{}])[0] for k, d in zip(keys, found) if isinstance(d, dict)}
+        return media_quality.series(leaves, details)
+
     async def index(self) -> dict[tuple[str, int], dict]:
         return {(i["media_type"], i["id"]): i for i in await self.library() if i["id"]}
 

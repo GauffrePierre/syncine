@@ -6,6 +6,7 @@ import Poster from '../components/media/Poster'
 import MediaRow from '../components/media/MediaRow'
 import Availability from '../components/media/detail/Availability'
 import Trailer from '../components/media/detail/Trailer'
+import FileQuality from '../components/media/detail/FileQuality'
 import SeriesTracker from '../components/media/detail/SeriesTracker'
 import { Cast, Crew } from '../components/media/detail/People'
 import Button from '../components/ui/Button'
@@ -211,6 +212,7 @@ export default function MediaDetail({ mediaType }) {
           <h1 className="text-2xl font-semibold leading-tight sm:text-3xl md:text-5xl">{d.title}</h1>
           {d.original_title && d.original_title !== d.title && <p className="mt-1 text-sm text-text2">{d.original_title}</p>}
           <p className="mt-2 text-sm text-text2">{meta.join(' · ')}</p>
+          <FileQuality d={d} mediaType={mediaType} />
           {d.genres?.length > 0 && (
             <div className="mt-3 flex flex-wrap gap-1.5">
               {d.genres.map((g) => (

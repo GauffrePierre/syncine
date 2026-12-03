@@ -4,6 +4,16 @@ Notable changes in each SynCiné version (named CinéSync up to 1.0.2). Each sec
 [GitHub Releases](https://github.com/GauffrePierre/syncine/releases). Docker image: `ghcr.io/gauffrepierre/syncine`
 (from 1.1.0). The database is migrated automatically when a new version starts.
 
+## 1.6.2 - 2026-12-03
+
+- File quality on title pages: for a title in your Plex library, the page shows its resolution (4K, 1080p…), HDR or
+  Dolby Vision, video codec, main audio (format, channels, Atmos), audio and subtitle languages and size, just under
+  the year and runtime. Movies list each version; series are grouped by quality, with episode counts and seasons.
+- Administrators with Radarr / Sonarr: "Change quality" on a title page shows the current quality profile and file,
+  and lets you pick another quality (and the seasons, for a series). With "Replace the current files" (on by
+  default), the files are deleted and downloaded again in the new quality; without it, Radarr / Sonarr only replace a
+  file with a better one. Specials and unticked seasons are never touched.
+
 ## 1.6.1 - 2026-12-02
 
 - Faster pages: TMDB answers are now kept on disk (`data/cache.db`, a separate file, not part of backups, safe to

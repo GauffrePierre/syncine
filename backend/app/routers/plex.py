@@ -89,6 +89,17 @@ async def status(media_type: Literal["movie", "tv"], tmdb_id: int, ctx: Ctx = De
     return {"configured": True, "available": hit is not None, "url": hit.get("plex_url") if hit else None}
 
 
+@router.get("/quality/{media_type}/{tmdb_id}")
+async def quality(media_type: Literal["movie", "tv"], tmdb_id: int, ctx: Ctx = Depends(get_ctx)):
+    """Qualité vidéo et audio des fichiers du titre dans la bibliothèque Plex du compte."""
+    if not ctx.plex:
+        return {"available": False}
+    hit = (await ctx.plex.index()).get((media_type, tmdb_id))
+    if not hit:
+        return {"available": False}
+    return {"available": True, **await ctx.plex.quality(hit["rating_key"], media_type)}
+
+
 @router.get("/image")
 async def image(path: str = Query(max_length=300), width: int = Query(342, ge=50, le=1920), ctx: Ctx = Depends(get_ctx)):
     if not ctx.plex:
