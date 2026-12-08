@@ -4,6 +4,17 @@ Notable changes in each SynCiné version (named CinéSync up to 1.0.2). Each sec
 [GitHub Releases](https://github.com/GauffrePierre/syncine/releases). Docker image: `ghcr.io/gauffrepierre/syncine`
 (from 1.1.0). The database is migrated automatically when a new version starts.
 
+## 1.6.4 - 2026-12-08
+
+- Upcoming: titles you marked "Not interested" no longer show in "New on your platforms" or in the calendar view.
+  They used to come back there, and clicking "Not interested" again seemed to do nothing.
+- Watchlist alerts: one notification when a title becomes available on your platforms (or your Plex server), instead
+  of a new one each time it reaches another platform. A title that leaves all of them and comes back is announced
+  again.
+- Updated server and interface components (FastAPI, SQLAlchemy 2.1, httpx, Pydantic, Uvicorn, React Query, React
+  Router, Vite). Nothing to change on your side: settings and data are kept, and the database is migrated
+  automatically as usual.
+
 ## 1.6.3 - 2026-12-08
 
 - Administrators with Radarr / Sonarr: a notification (bell and push) when a finished download has been waiting for

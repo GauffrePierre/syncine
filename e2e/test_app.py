@@ -71,9 +71,19 @@ def test_profile_tabs_search_backup_and_language(admin_page, server):
     expect(page.get_by_role("heading", name="Cinémas")).to_be_visible()
     # Langue de l'interface : anglais puis retour au français
     page.goto("/profile?tab=prefs")
-    page.get_by_label("Langue de l'interface").select_option("en")
+    # Chaque choix est attendu jusqu'à son enregistrement côté serveur : sinon les deux envois peuvent se croiser,
+    # ou la page se fermer avant le second, et le compte reste en anglais pour les tests suivants
+    def saved(lang):
+        return page.expect_response(lambda r: r.request.method == "PUT" and r.url.endswith("/api/settings")
+                                    and f'"{lang}"' in (r.request.post_data or ""))
+
+    with saved("en") as en:
+        page.get_by_label("Langue de l'interface").select_option("en")
+    assert en.value.ok
     expect(page.get_by_role("heading", level=1)).to_have_text("Profile & settings")
-    page.get_by_label("Interface language").select_option("fr")
+    with saved("fr") as fr:
+        page.get_by_label("Interface language").select_option("fr")
+    assert fr.value.ok
     expect(page.get_by_role("heading", level=1)).to_have_text("Profil et paramètres")
     assert page.errors == []
 

@@ -118,9 +118,10 @@ async def availability_one(ctx: Ctx) -> dict:
         available = {p["id"]: p for p in prov if p["id"] in platforms}
         if (r.media_type, r.tmdb_id) in plex_index:
             available[PLEX_ID] = {"id": PLEX_ID, "name": server, "logo": None}  # serveur : identifiant réservé 0
-        notified = {int(x) for x in json.loads(r.notified_platforms or "[]")}
-        new_ids = set(available) - notified
+        already = bool(json.loads(r.notified_platforms or "[]"))
+        # Une seule alerte, à l'arrivée : déjà disponible ailleurs, une plateforme de plus ne renotifie pas.
         # Premier passage : on mémorise l'état sans notifier (le titre était peut-être déjà dispo)
+        new_ids = sorted(available) if available and not already else []
         if new_ids and not first_check:
             names = [available[i]["name"] for i in new_ids]
             title = r.title or "Un titre de ta watchlist"
@@ -136,7 +137,7 @@ async def availability_one(ctx: Ctx) -> dict:
                 )
             )
             created += 1
-        # État courant conservé : un titre qui quitte puis revient sur une plateforme est renotifié
+        # État courant conservé : un titre qui n'est plus disponible nulle part puis revient est renotifié
         r.notified_platforms = json.dumps(sorted(available))
     db.commit()
     log.info("Disponibilités : %d titre(s) vérifié(s), %d alerte(s)", len(rows), created)

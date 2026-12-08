@@ -110,6 +110,25 @@ def test_jellyfin_server_triggers(db):
     assert _messages(db) == ["Matrix est maintenant disponible sur Jellyfin", "Nouvel épisode de Breaking Bad sur Jellyfin : S02E01"]
 
 
+def test_watchlist_title_notified_once(db, monkeypatch):
+    """Une alerte à l'arrivée du titre, pas une par plateforme ajoutée ensuite ; de nouveau après une absence totale."""
+    monkeypatch.setattr(scheduler, "stream_providers", lambda p: p.get("flatrate", []))
+    db.add(MediaState(tmdb_id=603, media_type="movie", title="Matrix", watchlist_sources='["local"]', availability_checked_at=utcnow() - timedelta(days=1)))
+    db.commit()
+    nowhere, netflix = FakeTMDB(), FakeTMDB(on_netflix={603})
+    asyncio.run(scheduler.availability_one(_ctx(db, via_movie=["platforms"], platforms=[8], tmdb=nowhere)))
+    assert _messages(db) == []
+    asyncio.run(scheduler.availability_one(_ctx(db, via_movie=["platforms"], platforms=[8], tmdb=netflix)))
+    assert _messages(db) == ["Matrix est maintenant disponible sur Netflix"]
+    # Arrive aussi sur Plex : déjà disponible, pas de deuxième alerte
+    asyncio.run(scheduler.availability_one(_ctx(db, via_movie=["platforms", "plex"], platforms=[8], tmdb=netflix, plex=FakePlex())))
+    assert len(_messages(db)) == 1
+    # Plus disponible nulle part, puis de retour : nouvelle alerte
+    asyncio.run(scheduler.availability_one(_ctx(db, via_movie=["platforms"], platforms=[8], tmdb=nowhere)))
+    asyncio.run(scheduler.availability_one(_ctx(db, via_movie=["platforms"], platforms=[8], tmdb=netflix)))
+    assert len(_messages(db)) == 2
+
+
 def test_jellyfin_recent_episodes(monkeypatch):
     from datetime import timezone
 

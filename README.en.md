@@ -22,7 +22,7 @@
 
 Discover, track and find all your films and series, **whatever streaming service they are on**, and never miss what's showing **at the cinemas in your town**.
 
-SynCiné brings **Trakt**, **TMDB** and **JustWatch** streaming availability together and keeps them in sync, in a single interface with **recommendations made for you**. Optional extras: your **Letterboxd** diary, your **Plex**, **Jellyfin** or **Emby** library and add requests through **Seerr**.
+SynCiné brings **Trakt**, **TMDB** and **JustWatch** streaming availability together and keeps them in sync, in a single interface with **recommendations made for you**. Optional extras: your **Letterboxd** diary, your **Plex**, **Jellyfin** or **Emby** library, and add requests downloaded by **Radarr** and **Sonarr** (or passed on to **Seerr**).
 
 Two editions: **personal**, just for you, or **server**, with an administrator and **family accounts**. Once online, SynCiné installs as an **app** on phones, tablets and computers (PWA), in French, English, Italian, German or Spanish.
 
@@ -124,18 +124,25 @@ This is the heart of SynCiné: suggestions built from **everything you've watche
 **For the family (server edition)**
 - One administrator and an account for each member: everyone has their own watchlist, ratings, history and services.
 - Sign in with a password, or with a Plex or Jellyfin / Emby account the administrator has allowed (with Jellyfin, through a **Quick Connect** code, without typing the Jellyfin password).
-- **File quality**: the page of a title in your Plex library shows its resolution (4K, 1080p…), HDR or Dolby Vision, codec, audio (format, channels, Atmos) and audio and subtitle languages.
-- **Add requests**: queued for the administrator. An accepted request goes to **Radarr** (movies) or **Sonarr** (series), which download it, or to Seerr. Allowed members are accepted without approval.
-- **Stuck downloads**: a finished download that Radarr or Sonarr has not managed to import for more than 24 hours (wrong season, fake file, manual import required…) sends the administrator a notification with the reason Radarr / Sonarr gives. Checked every hour, one alert per download; it follows the "Service outages" setting.
+- **Add requests**: a member requests a title missing from the library; the administrator is notified and accepts or declines it (see *Your library* below). Some members can be accepted without approval.
 - **Family** (if each person wants to): “The family loved” in Discover, filterable by member, and a **group evening** in Tonight: pick who's watching (your common watchlists, then what you'd all like).
 - **With the kids**: set the ages of the household's children in Preferences (3-6, 7-10, 11-14); “With the kids” in Tonight keeps only titles for their age.
 - **Shared watchlists** (if each person wants to): the administrator sees what the family wants to watch but can't find on their services or in the library.
 - **Server dashboard** (Plex, Jellyfin or Emby, or several at once): what's playing (bandwidth, transcoding), libraries and scans, statistics.
 
+**Your library**
+- **File quality**: the page of a title in your Plex library shows, in its first lines, its resolution (4K, 1080p…), HDR or Dolby Vision, codec, audio (format, channels, Atmos), audio and subtitle languages, and size. Movies show each version; series episodes are grouped by quality, with their seasons.
+- **Radarr and Sonarr**: an accepted request goes straight to Radarr (movies) or Sonarr (series), which find and download the title. Nothing is downloaded before the administrator agrees.
+- **Stuck downloads**: a finished download that Radarr or Sonarr has not managed to import for more than 24 hours (wrong season, fake file, manual import required…) sends the administrator a notification with the reason Radarr / Sonarr gives. Checked every hour, one alert per download; it follows the "Service outages" setting.
+- **Categories**: movies, shows, documentaries, concerts; series, cartoons, anime… each with its folder and default quality. SynCiné suggests the right category from the title's genre (documentary, concert film, stand-up, Japanese animation…), and the administrator picks the quality (1080p, 4K…) when sending.
+- **Request in one click**: the administrator requests a title from its page or from an icon on posters, without leaving the list.
+- **Change the quality** of a title already downloaded and download it again, replacing the files (every season or only some).
+
 **Everywhere**
 - Installable app (PWA) on iPhone, iPad, Android and desktop, designed for every screen size, light or dark theme.
 - A **first-run assistant** for every new account, a **settings search**, and on desktop a menu you arrange as you like.
 - Interface in **French**, **English**, **Italian**, **German** and **Spanish**, notifications included.
+- **Fast**: the server prepares the heaviest pages ahead of time (Tonight, suggestions) and keeps TMDB answers on disk, within TMDB's limits. Going back from a title page returns you to the same place in the list.
 
 ## Data sources
 
@@ -268,7 +275,7 @@ In short, everything is set up in **Profile**, in this order:
    - **Letterboxd**: your username.
    - **Plex**: **Sign in with Plex**, then enter the code at plex.tv/link. SynCiné then finds the best connection to your server on its own.
    - **Jellyfin / Emby**: the server address as seen from SynCiné (local IP, not `localhost` under Docker) and an API key (Jellyfin: Dashboard → API Keys; Emby: Settings → API Keys).
-   - **Radarr / Sonarr**: their address as seen from SynCiné and their API key (Settings → General), then your categories (movies, shows, documentaries, concerts; series, cartoons, anime…), each with its folder and default quality. When you accept a request, SynCiné suggests the category from the title's genre, and you can change the category or the quality (1080p, 4K…). You also choose which qualities are offered when sending. An icon on posters lets the administrator request a title without opening its page. On the page of a title already downloaded, the administrator can change its quality and download it again (replacing the files if wanted).
+   - **Radarr / Sonarr**: their address as seen from SynCiné (local IP, not `localhost` in Docker) and their API key (Settings → General). Then create your categories, each with its folder and default quality (a button adds the usual ones), and tick the qualities offered when sending if you want.
    - **Seerr**: its address and API key (used for movies or series when Radarr or Sonarr is not set up).
 
 **Automatic sync** (the same watchlist everywhere, watched titles and ratings copied where they're missing) is in Profile → Sync. A preview shows what will change before you turn it on.
@@ -357,7 +364,7 @@ git pull && docker compose up -d --build             # built from source
 
 On Unraid: **Docker tab → Check for Updates**, then **Apply Update**.
 
-The database (`cinesync.db` in the data folder) is migrated automatically at startup.
+The database (`cinesync.db` in the data folder) is migrated automatically at startup. Next to it, `cache.db` keeps the TMDB answers already seen to speed up pages: it is not backed up and can be deleted at any time, SynCiné recreates it.
 
 **Backups**: SynCiné backs up its database every day into `backups/` (in the data folder) and keeps the last 7. In **Profile → Admin → Backups** you can change that number, turn automatic backups off, back up right away or download a copy. The tokens of your connected services are encrypted in it with the server key (`secret.key`, in the data folder, never copied into a backup): a backup alone does not give access to your services. Still keep copies somewhere safe (history, password hashes), ideally off the server too.
 
@@ -400,6 +407,7 @@ In the `.env` file (see [`.env.example`](.env.example)). Service keys are entere
   - sign-in attempts are limited, and requests from other sites are refused;
   - every account only sees its own data.
 - Service keys and tokens are never sent to the browser. The administrator only sees a masked preview.
+- Radarr and Sonarr only receive requests accepted by the administrator. Their settings, and changing a title's quality, are for the main administrator only; members never see them.
 - The container runs without root privileges, and the database is readable only by its owner.
 - The **personal edition** has no sign-in: never expose it directly to the Internet.
 
@@ -430,11 +438,12 @@ npm run dev                                   # http://localhost:5173, /api prox
 backend/app/
   main.py          FastAPI app: routes, security, built interface
   database.py      SQLite, migrations, per-account data scoping
-  scheduler.py     periodic jobs (sync, availability, episodes, health)
+  scheduler.py     periodic jobs (sync, availability, episodes, health, prepared pages)
   models/          accounts, settings, title state, history, notifications, requests
   routers/         API: auth, admin, media, library, tmdb, trakt, plex, cinema…
-  services/        TMDB, Trakt, Plex, JustWatch, AlloCiné, Seerr, Letterboxd clients;
-                   sync, history, suggestions, sessions
+  services/        TMDB, Trakt, Plex, Jellyfin, JustWatch, AlloCiné, Radarr, Sonarr, Seerr,
+                   Letterboxd clients; disk cache, sync, history, suggestions, file quality,
+                   sessions
 frontend/src/
   pages/           Discover, Upcoming, Tonight, Watchlist, title page, Profile, Statistics, Admin…
   components/      layout, posters, title page, admin, profile, swipe, notifications
@@ -457,6 +466,6 @@ Contributions are welcome: report a bug or suggest an idea in the issues, or ope
 
 <img src="https://www.themoviedb.org/assets/2/v4/logos/v2/blue_short-8e7b30f73a4020692ccca9c88bafe5dcb6f8a62a4c6bc55cd9ba82bb2cd95f6c.svg" height="14" alt="TMDB" /> &nbsp;This product uses the TMDB API but is not endorsed or certified by TMDB.
 
-Streaming availability comes from [JustWatch](https://www.justwatch.com). Cinema showtimes come from Webedia's sites (AlloCiné, Filmstarts, SensaCine, Beyazperde). SynCiné is not affiliated with any of these services, nor with Trakt, Letterboxd, Plex or Seerr.
+Streaming availability comes from [JustWatch](https://www.justwatch.com). Cinema showtimes come from Webedia's sites (AlloCiné, Filmstarts, SensaCine, Beyazperde). SynCiné is not affiliated with any of these services, nor with Trakt, Letterboxd, Plex, Jellyfin, Emby, Radarr, Sonarr or Seerr.
 
 SynCiné is free software, released under the [GNU AGPL-3.0](LICENSE): you may use, study, modify and share it. Any modified version, including one offered as an online service, must remain free under the same license.

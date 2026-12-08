@@ -8,7 +8,7 @@ import Tabs, { MEDIA_OPTIONS } from '../components/ui/Tabs'
 import Button from '../components/ui/Button'
 import MockBanner from '../components/ui/MockBanner'
 import EmptyState from '../components/ui/EmptyState'
-import { useNewOnPlatforms, useSettings, useUpcoming } from '../hooks/useMedia'
+import { useLibraryKeys, useNewOnPlatforms, useSettings, useUpcoming } from '../hooks/useMedia'
 import { useUiStore } from '../store/uiStore'
 import { formatMonth, formatShortDate } from '../lib/format'
 import { useT } from '../i18n'
@@ -72,6 +72,10 @@ export default function Upcoming() {
   const cinemas = settings?.cinemas || []
   const [tab, setTab] = useState('all')
   const t = useT()
+  // Titres marqués « Pas intéressé » : retirés de toutes les vues de la page (grilles, nouveautés, calendrier)
+  const { data: keys } = useLibraryKeys()
+  const disliked = useMemo(() => new Set(keys?.disliked || []), [keys])
+  const notDisliked = (list) => list.filter((i) => !disliked.has(`${i.media_type}:${i.id}`))
 
   const kind = { all: 'all', future: 'all', cinema: 'cinema', streaming: 'streaming' }[tab]
   const upcoming = useUpcoming('all', kind || 'all', tab !== 'new')
@@ -129,7 +133,7 @@ export default function Upcoming() {
           <>
             <p className="mb-4 text-sm text-text2">{t('Arrivés sur tes plateformes ces 7 derniers jours (JustWatch)')}</p>
             <MediaGrid
-              items={filter(fresh)}
+              items={notDisliked(filter(fresh))}
               loading={jwNew.isLoading}
               renderFooter={(i) => <p className="truncate text-[11px] text-text3">{[i.season, formatShortDate(i.date)].filter(Boolean).join(' · ')}</p>}
             />
@@ -138,14 +142,14 @@ export default function Upcoming() {
       ) : upcoming.error ? (
         <EmptyState title={t('Impossible de charger les sorties')} message={upcoming.error.message} action={t('Vérifier le Profil')} to="/profile?tab=connections" />
       ) : view === 'calendar' ? (
-        <CalendarView items={tab === 'all' ? [...items, ...filter(fresh)] : items} />
+        <CalendarView items={notDisliked(tab === 'all' ? [...items, ...filter(fresh)] : items)} />
       ) : (
         <>
           {tab === 'cinema' && <h2 className="mb-4 text-lg font-semibold">{t('Prochaines sorties en salles')}</h2>}
           {tab === 'all' && fresh.length > 0 && (
             <section className="mb-10">
               <h2 className="mb-4 text-lg font-semibold">{t('Nouveautés sur tes plateformes')}</h2>
-              <MediaGrid items={filter(fresh).slice(0, 14)} renderFooter={footer} hideDisliked />
+              <MediaGrid items={notDisliked(filter(fresh)).slice(0, 14)} renderFooter={footer} />
             </section>
           )}
           {upcoming.isLoading && <MediaGrid loading />}

@@ -22,7 +22,7 @@
 
 Découvre, suis et retrouve tous tes films et séries, **quelle que soit ta plateforme de streaming**, et ne rate plus rien de ce qui passe **dans les cinémas de ta ville**.
 
-SynCiné réunit et synchronise **Trakt**, **TMDB** et les disponibilités streaming de **JustWatch** dans une seule interface, avec des **recommandations faites pour toi**. En option : ton journal **Letterboxd**, ta bibliothèque **Plex**, **Jellyfin** ou **Emby** et les demandes d'ajout via **Seerr**.
+SynCiné réunit et synchronise **Trakt**, **TMDB** et les disponibilités streaming de **JustWatch** dans une seule interface, avec des **recommandations faites pour toi**. En option : ton journal **Letterboxd**, ta bibliothèque **Plex**, **Jellyfin** ou **Emby**, et des demandes d'ajout téléchargées par **Radarr** et **Sonarr** (ou transmises à **Seerr**).
 
 Deux versions : **personnelle**, pour toi seul, ou **serveur**, avec un administrateur et des **comptes pour la famille**. Une fois en ligne, SynCiné s'installe comme une **application** sur téléphone, tablette et ordinateur (PWA), en français, anglais, italien, allemand ou espagnol.
 
@@ -124,18 +124,25 @@ C'est le cœur de SynCiné : des suggestions construites à partir de **tous tes
 **En famille (version serveur)**
 - Un administrateur et des comptes pour chaque membre : chacun a sa watchlist, ses notes, son historique, ses services.
 - Connexion par mot de passe, ou avec un compte Plex ou Jellyfin / Emby autorisé par l'administrateur (avec Jellyfin, par un code **Quick Connect**, sans saisir le mot de passe Jellyfin).
-- **Qualité des fichiers** : la fiche d'un titre de ta bibliothèque Plex indique sa définition (4K, 1080p…), le HDR ou Dolby Vision, le codec, l'audio (format, canaux, Atmos) et les langues audio et sous-titres.
-- **Demandes d'ajout** : placées dans une file que l'administrateur traite. Une demande acceptée part vers **Radarr** (films) ou **Sonarr** (séries), qui la téléchargent, ou vers Seerr. Les membres autorisés sont acceptés sans validation.
-- **Téléchargements bloqués** : un téléchargement terminé que Radarr ou Sonarr n'arrivent pas à importer depuis plus de 24 h (mauvaise saison, faux fichier, import manuel demandé…) déclenche une notification pour l'administrateur, avec la raison donnée par Radarr / Sonarr. Vérifié toutes les heures, une seule alerte par téléchargement ; elle suit le réglage « Pannes de services ».
+- **Demandes d'ajout** : un membre demande un titre absent de la bibliothèque ; l'administrateur est prévenu et l'accepte ou la refuse (voir *Ta bibliothèque* ci-dessous). Certains membres peuvent être acceptés sans validation.
 - **En famille** (si chacun le veut) : « La famille a aimé » dans Découvrir, filtrable par membre, et une soirée **à plusieurs** dans Pour ce soir : choisis avec qui tu regardes (vos watchlists en commun, puis ce qui vous plairait à tous).
 - **Avec les enfants** : indique l’âge des enfants du foyer dans Préférences (3-6, 7-10, 11-14 ans) ; « Avec les enfants » dans Pour ce soir ne garde que des titres de leur âge.
 - **Watchlists partagées** (si chacun le veut) : l'administrateur voit ce que la famille veut regarder mais ne trouve ni sur ses plateformes, ni dans la bibliothèque.
 - **Tableau de bord du serveur** (Plex, Jellyfin ou Emby, ou plusieurs à la fois) : lectures en cours (débit, transcodage), bibliothèques et analyses, statistiques.
 
+**Ta bibliothèque**
+- **Qualité des fichiers** : la fiche d'un titre de ta bibliothèque Plex indique, dès ses premières lignes, sa définition (4K, 1080p…), le HDR ou Dolby Vision, le codec, l'audio (format, canaux, Atmos), les langues audio et sous-titres, et la taille. Les films montrent chaque version ; les épisodes des séries sont regroupés par qualité, avec leurs saisons.
+- **Radarr et Sonarr** : une demande acceptée part directement vers Radarr (films) ou Sonarr (séries), qui cherchent et téléchargent le titre. Rien n'est téléchargé avant l'accord de l'administrateur.
+- **Téléchargements bloqués** : un téléchargement terminé que Radarr ou Sonarr n'arrivent pas à importer depuis plus de 24 h (mauvaise saison, faux fichier, import manuel demandé…) déclenche une notification pour l'administrateur, avec la raison donnée par Radarr / Sonarr. Vérifié toutes les heures, une seule alerte par téléchargement ; elle suit le réglage « Pannes de services ».
+- **Catégories** : films, spectacles, reportages, concerts ; séries, dessins animés, animes… chacune avec son dossier et sa qualité par défaut. SynCiné propose la bonne catégorie d'après le genre du titre (documentaire, film de concert, stand-up, animation japonaise…), et l'administrateur choisit la qualité (1080p, 4K…) au moment d'envoyer.
+- **Demander en un clic** : l'administrateur demande un titre depuis sa fiche ou depuis une icône sur les affiches, sans quitter la liste.
+- **Changer la qualité** d'un titre déjà téléchargé et relancer son téléchargement, en remplaçant les fichiers (toutes les saisons ou seulement certaines).
+
 **Partout**
 - Application installable (PWA) sur iPhone, iPad, Android et ordinateur, pensée pour chaque taille d'écran, thème clair ou sombre.
 - Un **assistant de premier démarrage** pour chaque nouveau compte, une **recherche dans les réglages**, et sur ordinateur un menu que tu ranges à ta guise.
 - Interface en **français**, **anglais**, **italien**, **allemand** et **espagnol**, notifications comprises.
+- **Rapide** : le serveur prépare d'avance les pages les plus lourdes (Pour ce soir, suggestions) et garde les fiches TMDB sur disque, sans dépasser les limites de TMDB. Un retour arrière depuis une fiche te ramène au même endroit de la liste.
 
 ## Sources de données
 
@@ -268,7 +275,7 @@ En résumé, tout se règle dans **Profil**, dans cet ordre :
    - **Letterboxd** : ton nom d'utilisateur.
    - **Plex** : **Se connecter avec Plex**, puis le code à saisir sur plex.tv/link. SynCiné trouve ensuite tout seul la meilleure connexion à ton serveur.
    - **Jellyfin / Emby** : l'adresse du serveur vue depuis SynCiné (IP locale, pas `localhost` en Docker) et une clé API (Jellyfin : Tableau de bord → Clés API ; Emby : Paramètres → Clés API).
-   - **Radarr / Sonarr** : leur adresse vue depuis SynCiné et leur clé API (Settings → General), puis tes catégories (films, spectacles, reportages, concerts ; séries, dessins animés, animes…), chacune avec son dossier et sa qualité par défaut. En acceptant une demande, SynCiné propose la catégorie d'après le genre du titre, et tu peux changer la catégorie ou la qualité (1080p, 4K…). Tu choisis aussi les qualités proposées à l'envoi. Une icône sur les affiches permet à l'administrateur de demander un titre sans ouvrir sa fiche. Sur la fiche d'un titre déjà téléchargé, l'administrateur peut changer sa qualité et relancer le téléchargement (fichiers remplacés s'il le souhaite).
+   - **Radarr / Sonarr** : leur adresse vue depuis SynCiné (IP locale, pas `localhost` en Docker) et leur clé API (Settings → General). Crée ensuite tes catégories, chacune avec son dossier et sa qualité par défaut (un bouton ajoute les catégories habituelles), et coche si tu veux les qualités proposées à l'envoi.
    - **Seerr** : son adresse et sa clé API (utilisé pour les films ou les séries quand Radarr ou Sonarr n'est pas réglé).
 
 La **synchronisation automatique** (watchlist identique partout, vus et notes recopiés là où ils manquent) se règle dans Profil → Synchronisation. Un aperçu montre ce qui va changer avant de l'activer.
@@ -357,7 +364,7 @@ git pull && docker compose up -d --build             # compilé depuis les sourc
 
 Sur Unraid : onglet **Docker → Check for Updates**, puis **Apply Update**.
 
-La base de données (`cinesync.db` dans le dossier des données) est migrée automatiquement au démarrage.
+La base de données (`cinesync.db` dans le dossier des données) est migrée automatiquement au démarrage. À côté, `cache.db` garde les fiches TMDB déjà vues pour accélérer les pages : il n'est pas sauvegardé et peut être supprimé à tout moment, SynCiné le recrée.
 
 **Sauvegardes** : SynCiné sauvegarde sa base chaque jour dans `backups/` (dossier des données) et garde les 7 dernières. Dans **Profil → Admin → Sauvegardes**, tu peux changer ce nombre, désactiver la sauvegarde automatique, sauvegarder tout de suite ou télécharger une copie. Les jetons de tes services connectés y sont chiffrés avec la clé du serveur (`secret.key`, dans le dossier des données, jamais copiée dans une sauvegarde) : une sauvegarde seule ne donne pas accès à tes services. Garde quand même les copies en lieu sûr (historique, empreintes des mots de passe), idéalement aussi hors du serveur.
 
@@ -400,6 +407,7 @@ Dans le fichier `.env` (voir [`.env.example`](.env.example)). Les clés des serv
   - essais de connexion limités, requêtes venant d'autres sites refusées ;
   - chaque compte ne voit que ses propres données.
 - Les clés et jetons des services ne sont jamais renvoyés au navigateur. L'administrateur en voit seulement un aperçu masqué.
+- Radarr et Sonarr ne reçoivent que les demandes acceptées par l'administrateur. Leurs réglages, et le changement de qualité d'un titre, sont réservés à l'administrateur principal ; les membres ne les voient jamais.
 - Le conteneur tourne sans les droits root, et la base n'est lisible que par son propriétaire.
 - La **version personnelle** n'a pas de connexion : ne l'expose jamais directement sur Internet.
 
@@ -430,11 +438,12 @@ npm run dev                                   # http://localhost:5173, /api rela
 backend/app/
   main.py          application FastAPI : routes, sécurité, interface compilée
   database.py      SQLite, migrations, données cloisonnées par compte
-  scheduler.py     tâches périodiques (synchronisation, disponibilités, épisodes, santé)
+  scheduler.py     tâches périodiques (synchronisation, disponibilités, épisodes, santé, pages préparées)
   models/          comptes, réglages, état des titres, historique, notifications, demandes
   routers/         API : auth, admin, media, library, tmdb, trakt, plex, cinema…
-  services/        clients TMDB, Trakt, Plex, JustWatch, AlloCiné, Seerr, Letterboxd ;
-                   synchronisation, historique, suggestions, sessions
+  services/        clients TMDB, Trakt, Plex, Jellyfin, JustWatch, AlloCiné, Radarr, Sonarr,
+                   Seerr, Letterboxd ; cache disque, synchronisation, historique, suggestions,
+                   qualité des fichiers, sessions
 frontend/src/
   pages/           Découvrir, À venir, Pour ce soir, Watchlist, fiche, Profil, Statistiques, Admin…
   components/      mise en page, affiches, fiche, admin, profil, swipe, notifications
@@ -455,6 +464,6 @@ Les contributions sont les bienvenues : signale un bug ou propose une idée dans
 
 <img src="https://www.themoviedb.org/assets/2/v4/logos/v2/blue_short-8e7b30f73a4020692ccca9c88bafe5dcb6f8a62a4c6bc55cd9ba82bb2cd95f6c.svg" height="14" alt="TMDB" /> &nbsp;Ce produit utilise l'API TMDB, mais n'est ni approuvé ni certifié par TMDB.
 
-Les disponibilités streaming proviennent de [JustWatch](https://www.justwatch.com). Les séances de cinéma proviennent des sites du groupe Webedia (AlloCiné, Filmstarts, SensaCine, Beyazperde). SynCiné n'est affilié à aucun de ces services, ni à Trakt, Letterboxd, Plex ou Seerr.
+Les disponibilités streaming proviennent de [JustWatch](https://www.justwatch.com). Les séances de cinéma proviennent des sites du groupe Webedia (AlloCiné, Filmstarts, SensaCine, Beyazperde). SynCiné n'est affilié à aucun de ces services, ni à Trakt, Letterboxd, Plex, Jellyfin, Emby, Radarr, Sonarr ou Seerr.
 
 SynCiné est un logiciel libre, distribué sous licence [GNU AGPL-3.0](LICENSE) : tu peux l'utiliser, l'étudier, le modifier et le partager. Toute version modifiée, y compris proposée comme service en ligne, doit rester libre sous la même licence.
