@@ -3,6 +3,7 @@
 - Collecte de l'état personnel depuis tous les services : toutes les 30 min.
 - Disponibilités de la watchlist (Trakt + Plex) sur tes plateformes : toutes les 24 h (notifications).
 - Santé des services : toutes les 15 min.
+- Téléchargements Radarr / Sonarr bloqués sans import : toutes les heures (alerte aux administrateurs).
 - Sorties récentes des watchlists (Découvrir) : toutes les 3 h.
 - Sauvegarde de la base : une par jour (vérifiée toutes les heures), si l'admin l'a activée.
 
@@ -344,11 +345,13 @@ async def prune_disk_cache() -> int:
 
 
 def start_scheduler() -> None:
+    from app.services.arr_queue import check_blocked
     from app.services.health import check_all
 
     now = datetime.now()
     jobs = [
         (check_all, {"minutes": 15}, now + timedelta(seconds=20), "services_health"),
+        (check_blocked, {"hours": 1}, now + timedelta(minutes=4), "arr_blocked"),
         (pull_library, {"minutes": 30}, now + timedelta(seconds=45), "library_pull"),
         (check_watchlist_availability, {"hours": config.notification_interval_hours}, now + timedelta(minutes=5), "watchlist_availability"),
         (check_new_episodes, {"hours": 6}, now + timedelta(minutes=3), "new_episodes"),

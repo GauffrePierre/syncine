@@ -1,7 +1,7 @@
 import { useNavigate } from 'react-router'
 import { useIsAdmin } from '../../hooks/useAuth'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { AlertTriangle, BellOff, CheckCheck, Inbox, RefreshCw, X } from 'lucide-react'
+import { AlertTriangle, BellOff, CheckCheck, CloudDownload, Inbox, RefreshCw, X } from 'lucide-react'
 import PlatformBadge from '../ui/PlatformBadge'
 import Poster from '../media/Poster'
 import { notifications } from '../../services/notifications'
@@ -42,7 +42,13 @@ export default function NotificationPanel({ items, onClose }) {
     notifications.read(n.id).then(refresh)
     onClose()
     navigate(
-      n.kind === 'service' ? '/profile?tab=connections' : n.kind === 'request' && isAdmin ? '/profile?tab=admin&section=requests' : `/${n.media_type}/${n.tmdb_id}`,
+      n.kind === 'service'
+        ? '/profile?tab=connections'
+        : n.kind === 'request' && isAdmin
+          ? '/profile?tab=admin&section=requests'
+          : n.kind === 'download' && !n.tmdb_id
+            ? '/'
+            : `/${n.media_type}/${n.tmdb_id}`,
     )
   }
 
@@ -79,6 +85,10 @@ export default function NotificationPanel({ items, onClose }) {
                   {n.kind === 'service' ? (
                     <span className="flex aspect-square w-10 items-center justify-center rounded-lg bg-red-500/15 text-red-400">
                       <AlertTriangle className="h-5 w-5" />
+                    </span>
+                  ) : n.kind === 'download' && !n.poster ? (
+                    <span className="flex aspect-square w-10 items-center justify-center rounded-lg bg-amber-500/15 text-amber-400">
+                      <CloudDownload className="h-5 w-5" />
                     </span>
                   ) : n.kind === 'request' && !n.poster ? (
                     <span className="flex aspect-square w-10 items-center justify-center rounded-lg bg-accent/15 text-accent2">

@@ -126,6 +126,7 @@ This is the heart of SynCiné: suggestions built from **everything you've watche
 - Sign in with a password, or with a Plex or Jellyfin / Emby account the administrator has allowed (with Jellyfin, through a **Quick Connect** code, without typing the Jellyfin password).
 - **File quality**: the page of a title in your Plex library shows its resolution (4K, 1080p…), HDR or Dolby Vision, codec, audio (format, channels, Atmos) and audio and subtitle languages.
 - **Add requests**: queued for the administrator. An accepted request goes to **Radarr** (movies) or **Sonarr** (series), which download it, or to Seerr. Allowed members are accepted without approval.
+- **Stuck downloads**: a finished download that Radarr or Sonarr has not managed to import for more than 24 hours (wrong season, fake file, manual import required…) sends the administrator a notification with the reason Radarr / Sonarr gives. Checked every hour, one alert per download; it follows the "Service outages" setting.
 - **Family** (if each person wants to): “The family loved” in Discover, filterable by member, and a **group evening** in Tonight: pick who's watching (your common watchlists, then what you'd all like).
 - **With the kids**: set the ages of the household's children in Preferences (3-6, 7-10, 11-14); “With the kids” in Tonight keeps only titles for their age.
 - **Shared watchlists** (if each person wants to): the administrator sees what the family wants to watch but can't find on their services or in the library.

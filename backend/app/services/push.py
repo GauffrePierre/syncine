@@ -107,6 +107,8 @@ def _link(item: dict, is_admin: bool) -> str:
         return "/profile?tab=connections"
     if item["kind"] == "request" and is_admin:
         return "/profile?tab=admin&section=requests"
+    if item["kind"] == "download" and not item["tmdb_id"]:
+        return "/"
     return f"/{item['media_type']}/{item['tmdb_id']}" if item["media_type"] and item["tmdb_id"] else "/"
 
 

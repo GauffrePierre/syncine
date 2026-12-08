@@ -13,8 +13,8 @@ class Notification(UserScoped, Base):
     __tablename__ = "notifications"
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    kind: Mapped[str] = mapped_column(String(16), default="availability")  # availability | service
-    service: Mapped[str] = mapped_column(String(16), default="")  # pour kind="service"
+    kind: Mapped[str] = mapped_column(String(16), default="availability")  # availability | episode | service | request | download
+    service: Mapped[str] = mapped_column(String(16), default="")  # pour kind="service" ou "download"
     tmdb_id: Mapped[int] = mapped_column(Integer, default=0)
     media_type: Mapped[str] = mapped_column(String(8), default="")
     title: Mapped[str] = mapped_column(String, default="")

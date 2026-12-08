@@ -4,6 +4,14 @@ Notable changes in each SynCiné version (named CinéSync up to 1.0.2). Each sec
 [GitHub Releases](https://github.com/GauffrePierre/syncine/releases). Docker image: `ghcr.io/gauffrepierre/syncine`
 (from 1.1.0). The database is migrated automatically when a new version starts.
 
+## 1.6.3 - 2026-12-08
+
+- Administrators with Radarr / Sonarr: a notification (bell and push) when a finished download has been waiting for
+  more than 24 hours because Radarr or Sonarr cannot import it, for example a release with the wrong season, a movie
+  posted as a series, or a manual import required. The alert gives the title and the reason Radarr / Sonarr shows. The
+  queues are checked every hour, and each download is reported once. It follows the "Service outages" notification
+  setting.
+
 ## 1.6.2 - 2026-12-03
 
 - File quality on title pages: for a title in your Plex library, the page shows its resolution (4K, 1080p…), HDR or

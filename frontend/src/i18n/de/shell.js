@@ -129,6 +129,8 @@ export default {
   'Nouvel épisode de {title} : {code}': 'Neue Folge von {title}: {code}',
   'Nouvel épisode de {title} : {code} · {name}': 'Neue Folge von {title}: {code} · {name}',
   '{service} ne répond plus : {detail}': '{service} antwortet nicht mehr: {detail}',
+  "« {title} » est téléchargé mais {service} ne l'importe pas : {detail}": '„{title}“ ist heruntergeladen, aber {service} importiert es nicht: {detail}',
+  'import impossible': 'Import nicht möglich',
   '{name} demande « {title} »': '{name} fragt „{title}“ an',
   'Ta demande « {title} » a été envoyée à Seerr': 'Deine Anfrage „{title}“ wurde an Seerr gesendet',
   'Ta demande « {title} » est disponible sur Plex': 'Deine Anfrage „{title}“ ist auf Plex verfügbar',

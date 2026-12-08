@@ -80,6 +80,7 @@ In development the `static/` folder is absent, so FastAPI only serves the API an
 | Job id | Function | Interval | First run |
 |---|---|---|---|
 | `services_health` | `services/health.py: check_all` | 15 min | +20 s |
+| `arr_blocked` | `services/arr_queue.py: check_blocked` | 1 h | +4 min |
 | `library_pull` | `pull_library` (sync + history import) | 30 min | +45 s |
 | `watchlist_availability` | `check_watchlist_availability` | `NOTIFICATION_INTERVAL_HOURS` (default 24 h) | +5 min |
 | `new_episodes` | `check_new_episodes` | 6 h | +3 min |
