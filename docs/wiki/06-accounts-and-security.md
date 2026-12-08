@@ -161,6 +161,7 @@ Plex artwork is relayed the same way through `GET /api/plex/image` so the Plex t
 
 ## Secrets never reach the browser
 
+- Radarr / Sonarr (settings, categories, night search, a title's quality and folder, source choice and grab, undo, automatic search) are main-admin only (`require_server_admin`); their settings, status and health are never shown to members. A member may cancel only their own pending request (`POST /requests/{id}/cancel`).
 - `SECRET_FIELDS` (`tmdb_api_key`, `plex_token`, `trakt_client_secret`, `seerr_api_key`, `youtube_api_key`, `jellyfin_api_key`, `radarr_api_key`, `sonarr_api_key`) are returned only as a masked preview (`••••` + last 4 characters) to admins, and as `••••` or `null` to members.
 - When the masked value comes back unchanged in `PUT /api/settings`, it is ignored, so saving a form never overwrites a key.
 - OAuth tokens (Trakt, plex.tv) are never serialised at all.

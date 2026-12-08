@@ -165,4 +165,6 @@ export default {
   "Série sans identifiant TVDB : Sonarr ne peut pas l'ajouter": 'Serie sin ID de TVDB: Sonarr no puede añadirla',
   'Radarr connecté : crée une catégorie (dossier et qualité)': 'Radarr conectado: crea una categoría (carpeta y calidad)',
   'Sonarr connecté : crée une catégorie (dossier et qualité)': 'Sonarr conectado: crea una categoría (carpeta y calidad)',
+  'Recherche nocturne {service} : {n} sorties envoyées au téléchargement': 'Búsqueda nocturna {service}: {n} lanzamientos enviados a descargar',
+  'Recherche nocturne {service} : 1 sortie envoyée au téléchargement': 'Búsqueda nocturna {service}: 1 lanzamiento enviado a descargar',
 }

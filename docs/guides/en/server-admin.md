@@ -26,7 +26,8 @@ These are set **once, by you**, in **Profile → Connections**. Members don't se
 | **Plex** | Library, "Play on Plex", members signing in with Plex | **Sign in with Plex** → code at plex.tv/link → pick your server |
 | **Jellyfin / Emby** | Library, "Play", watched titles, members signing in with their Jellyfin or Emby account | **Connections → + → Jellyfin / Emby**: server address as seen from SynCiné (local IP, not `localhost` under Docker), API key (Jellyfin: Dashboard → API Keys; Emby: Settings → API Keys), then **Link the server**. The optional public address is used by "Play" links opened away from home |
 | **Trakt** (app) | Lets everyone link **their own** Trakt account | Create an app at [trakt.tv/oauth/applications](https://trakt.tv/oauth/applications/new) (redirect URI `urn:ietf:wg:oauth:2.0:oob`) and paste its **Client ID**. Each member then connects their own account |
-| **Seerr** | Requests to add titles to your library | Address + API key (Seerr → Settings → General) |
+| **Radarr / Sonarr** | Requested titles added directly (movies / series), quality, source choice, night search for missing titles | **Connections → + → Radarr** (or Sonarr): address as seen from SynCiné (local IP, not `localhost` in Docker) + API key (Settings → General → API Key). Then create the **categories** (movies, stand-up, documentaries…; series, cartoons, anime…) with their folder and default quality, and tick the **qualities offered** when sending |
+| **Seerr** | Requests, if Radarr / Sonarr are not linked | Address + API key (Seerr → Settings → General) |
 | **JustWatch** | Direct links, new arrivals, charts | **Enable JustWatch** |
 
 Your **personal** settings (country, services, cinemas, your Trakt account, Letterboxd, sync) work as in the [personal edition](personal-edition.md#4-your-country-services-and-cinemas): every member has their own.
@@ -40,7 +41,7 @@ For people your Plex server is already shared with:
 
 1. The **Plex accounts on the server** section lists them automatically.
 2. Click **Allow** next to the person. Optional:
-   - **Requests sent straight to Seerr**: their requests skip your queue;
+   - **Requests accepted without approval**: their requests go straight to Radarr / Sonarr (or Seerr), skipping your queue;
    - **Also allow signing in with a username and password**: a temporary password to pass on.
 3. Send them SynCiné's address: they sign in with **Sign in with Plex**. Everyone gets their own watched titles and Plex progress.
 
@@ -69,8 +70,24 @@ Later, an account's **⋯** menu lets you give or renew a password, make someone
 ## 4. Family requests
 
 When a member requests a title:
-- with **Requests sent straight to Seerr**, it goes to Seerr;
-- otherwise it lands in **Profile → Admin → Requests** and you get a notification. You can **send it to Seerr**, **mark it available** or **decline** it: the member is notified.
+- with **Requests accepted without approval**, it goes straight to Radarr (movies) / Sonarr (series), or Seerr if they are not linked, in the category suggested from the genre;
+- otherwise it lands in **Profile → Admin → Requests** and you get a notification. You can **accept** it, **mark it as added** or **decline** it: the member is notified.
+
+### Accepting (or requesting yourself) with Radarr / Sonarr
+**Accept** (or **Request it** on a title page or a poster, for yourself) opens a window: the **category** (suggested from the genre: documentary, concert, stand-up, anime…) and the **quality**. Then:
+- **Send** (or **Accept**): Radarr / Sonarr search and download by themselves;
+- **Accept and search for sources**: the title is added without automatic search, then the **Choose the source** window opens. If you download nothing there: **Cancel the request** (the title is removed from Radarr / Sonarr) or **Leave it to automatic search**.
+
+**Cancelling**: clicking an open request again (chip on the title page, clock on a poster) cancels it, after confirmation. Downloads in progress are stopped; the title is removed from Radarr / Sonarr if it has no file yet, otherwise the files are kept and nothing else is downloaded. A member can cancel their request while it is pending.
+
+### On a title page (you only)
+- **Quality and folder**: change the quality or the category, even right after the request. Another category moves the files already downloaded; another quality starts a new download, with **Replace the current files** to delete the old version first.
+- **Choose the source**: the sources the indexers found (movie, season or episode), next to what you already have, with the one Radarr / Sonarr recommend at the top; sort by quality, size, age or seeders, 1080p / 2160p filter; rejected sources stay visible with their reason and can be forced. The **Quality and folder** panel is there too: changing the quality starts nothing and searches the list again, so you pick the new version (Radarr / Sonarr replace the old one on import); with **Replace the current files**, **Delete and download again by your criteria** lets Radarr / Sonarr choose, or **Delete and download again** on a source picks it.
+
+### Night search for missing titles
+Radarr and Sonarr only search a title when it is added, then only through their RSS feed: a release out before the expected date, or a missed episode, is never looked at again. **Profile → Connections → Radarr / Sonarr → Night search** (off by default): every night, within the chosen window (suggested: 0:00–0:55 for movies, 1:00–3:50 for episodes, not overlapping), SynCiné runs the searches for what is missing one by one, with a one-minute pause between two, at most N per night, and stops if an indexer is cut off (too many requests). **Preview of the next night** shows what would be searched without starting anything; the journal of the last nights is right below, and a notification arrives when releases are sent to download.
+
+**Stuck downloads**: a finished download that Radarr / Sonarr have not imported for more than 24 hours sends a notification with the reason they give.
 
 ### What the family would like to watch
 **Profile → Admin → Requests → Watchlists**: for members who chose to share it (Profile → Preferences → Sharing), the titles in their watchlist that they can watch neither on their services nor in the server's library. Titles wanted by several people come first. Nothing else from their account is visible.

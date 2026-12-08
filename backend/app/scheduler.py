@@ -6,6 +6,8 @@
 - Téléchargements Radarr / Sonarr bloqués sans import : toutes les heures (alerte aux administrateurs).
 - Sorties récentes des watchlists (Découvrir) : toutes les 3 h.
 - Sauvegarde de la base : une par jour (vérifiée toutes les heures), si l'admin l'a activée.
+- Recherche nocturne des films et épisodes manquants (Radarr / Sonarr) : une passe par nuit dans la plage réglée par
+  l'administrateur (vérifiée toutes les 10 min ; désactivée par défaut).
 
 Chaque tâche personnelle tourne pour chaque compte actif, dans une session liée à ce compte
 (ses lignes seulement — voir UserScoped). Un compte en échec n'empêche pas les suivants.
@@ -345,6 +347,12 @@ async def prune_disk_cache() -> int:
     return await asyncio.to_thread(disk_cache.prune)
 
 
+async def night_search(kind: str) -> None:
+    from app.services import arr_night
+
+    await arr_night.tick(kind)
+
+
 def start_scheduler() -> None:
     from app.services.arr_queue import check_blocked
     from app.services.health import check_all
@@ -362,6 +370,13 @@ def start_scheduler() -> None:
     ]
     for func, interval, first, job_id in jobs:
         scheduler.add_job(func, "interval", **interval, next_run_time=first, id=job_id, replace_existing=True, max_instances=1, coalesce=True)
+    # Recherche nocturne des manquants : vérifie toutes les 10 min si la plage du service a commencé (une passe par nuit)
+    from app.services.arr_night import clear_running
+
+    clear_running()
+    for kind in ("radarr", "sonarr"):
+        scheduler.add_job(night_search, "interval", minutes=10, args=[kind], next_run_time=now + timedelta(minutes=1),
+                          id=f"night_search_{kind}", replace_existing=True, max_instances=1, coalesce=True)
     scheduler.start()
 
 

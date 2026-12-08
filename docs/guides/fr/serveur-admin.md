@@ -26,7 +26,8 @@ Ces réglages sont faits **une seule fois, par toi**, dans **Profil → Connexio
 | **Plex** | Bibliothèque, « Lire sur Plex », connexion des membres avec Plex | **Se connecter avec Plex** → code sur plex.tv/link → choisis ton serveur |
 | **Jellyfin / Emby** | Bibliothèque, « Lire », titres vus, connexion des membres avec leur compte Jellyfin ou Emby | **Connexions → + → Jellyfin / Emby** : adresse du serveur vue depuis SynCiné (IP locale, pas `localhost` en Docker), clé API (Jellyfin : Tableau de bord → Clés API ; Emby : Paramètres → Clés API), puis **Relier le serveur**. L'adresse publique (facultative) sert aux liens « Lire » ouverts hors de chez toi |
 | **Trakt** (application) | Permet à chacun de relier **son** compte Trakt | Crée une application sur [trakt.tv/oauth/applications](https://trakt.tv/oauth/applications/new) (URL de retour `urn:ietf:wg:oauth:2.0:oob`) et colle son **Client ID**. Chaque membre connecte ensuite son propre compte |
-| **Seerr** | Demandes d'ajout à ta bibliothèque | Adresse + clé API (Seerr → Paramètres → Général) |
+| **Radarr / Sonarr** | Ajout direct des titres demandés (films / séries), qualité, choix de la source, recherche nocturne des manquants | **Connexions → + → Radarr** (ou Sonarr) : adresse vue depuis SynCiné (IP locale, pas `localhost` en Docker) + clé API (Settings → General → API Key). Crée ensuite les **catégories** (films, spectacles, reportages… ; séries, dessins animés, animes…) avec leur dossier et leur qualité par défaut, et coche les **qualités proposées** à l'envoi |
+| **Seerr** | Demandes d'ajout, si Radarr / Sonarr ne sont pas reliés | Adresse + clé API (Seerr → Paramètres → Général) |
 | **JustWatch** | Liens directs, nouveautés, classements | **Activer JustWatch** |
 
 Tes réglages **personnels** (pays, plateformes, cinémas, ton compte Trakt, Letterboxd, synchronisation) se font comme dans la [version personnelle](version-personnelle.md#4-ton-pays-tes-plateformes-tes-cinémas) : chaque membre a les siens.
@@ -40,7 +41,7 @@ Pour les personnes avec qui ton serveur Plex est déjà partagé :
 
 1. Section **Comptes Plex du serveur** : la liste s'affiche toute seule.
 2. **Autoriser** à côté de la personne. Tu peux cocher :
-   - **Demandes envoyées directement à Seerr** : ses demandes partent sans passer par toi ;
+   - **Demandes acceptées sans validation** : ses demandes partent directement vers Radarr / Sonarr (ou Seerr), sans passer par toi ;
    - **Permettre aussi la connexion par identifiant et mot de passe** : un mot de passe provisoire à lui transmettre.
 3. Envoie-lui l'adresse de SynCiné : elle se connectera avec **Se connecter avec Plex**. Chacun retrouve ses propres vus et sa progression Plex.
 
@@ -69,8 +70,24 @@ Plus tard, le menu **⋯** d'un compte permet de donner ou renouveler un mot de 
 ## 4. Les demandes de la famille
 
 Quand un membre demande l'ajout d'un titre :
-- s'il a le droit **Demandes envoyées directement à Seerr**, la demande part à Seerr ;
-- sinon elle arrive dans **Profil → Admin → Demandes** et tu reçois une notification. Tu peux l'**envoyer à Seerr**, la **marquer disponible** ou la **refuser** : le membre est prévenu.
+- s'il a le droit **Demandes acceptées sans validation**, la demande part directement vers Radarr (films) / Sonarr (séries), ou Seerr s'ils ne sont pas reliés, dans la catégorie proposée d'après le genre ;
+- sinon elle arrive dans **Profil → Admin → Demandes** et tu reçois une notification. Tu peux l'**accepter**, la **marquer disponible** ou la **refuser** : le membre est prévenu.
+
+### Accepter (ou demander soi-même) avec Radarr / Sonarr
+**Accepter** (ou **Demander l'ajout** sur une fiche ou une affiche, pour toi) ouvre une fenêtre : la **catégorie** (proposée d'après le genre : documentaire, concert, stand-up, anime…) et la **qualité**. Ensuite :
+- **Envoyer** (ou **Accepter**) : Radarr / Sonarr cherchent et téléchargent eux-mêmes ;
+- **Accepter et chercher les sources** : le titre est ajouté sans recherche automatique, puis la fenêtre **Choix de la source** s'ouvre. Si tu n'y télécharges rien : **Annuler la demande** (le titre est retiré de Radarr / Sonarr) ou **Laisser en recherche automatique**.
+
+**Annuler** : un nouveau clic sur une demande en cours (pastille de la fiche, horloge d'une affiche) l'annule, après confirmation. Les téléchargements en cours sont arrêtés ; le titre est retiré de Radarr / Sonarr s'il n'a encore aucun fichier, sinon les fichiers sont gardés et plus rien n'est téléchargé. Un membre peut annuler sa demande tant qu'elle est en attente.
+
+### Sur la fiche d'un titre (toi seulement)
+- **Qualité et dossier** : changer la qualité ou la catégorie, même juste après la demande. Une autre catégorie déplace les fichiers déjà téléchargés ; une autre qualité relance le téléchargement, avec **Remplacer les fichiers actuels** pour supprimer d'abord l'ancienne version.
+- **Choix de la source** : les sources trouvées par les indexeurs (film, saison ou épisode), à côté de ce que tu as déjà, avec celle que Radarr / Sonarr recommandent en tête ; tri par qualité, taille, âge ou seeders, filtre 1080p / 2160p ; les sources refusées restent visibles avec leur motif et peuvent être forcées. Le volet **Qualité et dossier** y est aussi : changer la qualité ne lance rien et relance la liste, pour choisir la nouvelle version (Radarr / Sonarr remplacent l'ancienne à l'import) ; avec **Remplacer les fichiers actuels**, **Supprimer et retélécharger selon vos critères** laisse Radarr / Sonarr choisir, ou **Supprimer et retélécharger** sur une source la choisit.
+
+### Recherche nocturne des manquants
+Radarr et Sonarr ne cherchent un titre qu'à son ajout, puis seulement dans leur flux RSS : une sortie parue avant la date prévue, ou un épisode manqué, n'est jamais revue. **Profil → Connexions → Radarr / Sonarr → Recherche nocturne** (désactivée par défaut) : chaque nuit, dans la plage choisie (proposé : 0 h – 0 h 55 pour les films, 1 h – 3 h 50 pour les épisodes, sans chevauchement), SynCiné relance une à une les recherches de ce qui manque, avec une pause d'une minute entre deux, au plus N par nuit, et s'arrête si un indexeur est coupé (trop de requêtes). **Aperçu de la prochaine nuit** montre ce qui serait cherché, sans rien lancer ; le journal des dernières nuits est juste en dessous, et une notification arrive quand des sorties sont envoyées au téléchargement.
+
+**Téléchargements bloqués** : un téléchargement terminé que Radarr / Sonarr n'importent pas depuis plus de 24 h déclenche une notification, avec la raison qu'ils donnent.
 
 ### Ce que la famille aimerait voir
 **Profil → Admin → Demandes → Watchlists** : pour les membres qui l'ont choisi (Profil → Préférences → Partage), les titres de leur watchlist qu'ils ne peuvent regarder ni sur leurs plateformes, ni dans la bibliothèque du serveur. Les titres voulus par plusieurs personnes sont en tête. Rien d'autre de leur compte n'est visible.

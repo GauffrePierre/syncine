@@ -40,3 +40,6 @@ updates:
     ignore:
       - dependency-name: "*"
         update-types: ["version-update:semver-major"]
+      # Version de Python de l'image (3.12) : changée à la main, avec les tests, jamais par Dependabot
+      - dependency-name: "python"
+        update-types: ["version-update:semver-minor"]

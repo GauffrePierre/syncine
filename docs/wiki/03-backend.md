@@ -33,7 +33,7 @@ All are mounted under `/api` in `main.py`.
 | `cinema.py` | `/cinema` | Cinema search and showtimes |
 | `episodes.py` | `/episodes` | Per-episode series tracking |
 | `requests.py` | `/requests` | Add requests (admin queue; accepted ones go to Radarr / Sonarr, else Seerr) |
-| `arr.py` | `/arr` | Radarr / Sonarr folders and quality profiles (main admin) |
+| `arr.py` | `/arr` | Radarr / Sonarr folders and quality profiles; a title's quality and folder; interactive search and grab (main admin) |
 | `seerr.py` | `/seerr` | Seerr status of a title |
 | `justwatch.py` | `/justwatch` | Charts and new arrivals |
 | `letterboxd.py` | `/letterboxd` | Diary |

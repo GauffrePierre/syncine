@@ -19,7 +19,7 @@ class FakeArr:
         self.responses = responses
         self.calls: list[tuple[str, str, dict | None, dict | None]] = []
 
-    async def __call__(self, method, path, params=None, json=None):
+    async def __call__(self, method, path, params=None, json=None, timeout=None):
         self.calls.append((method, path, params, json))
         return self.responses.get((method, path))
 

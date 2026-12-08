@@ -1,12 +1,15 @@
 import { useState } from 'react'
 import { Link } from 'react-router'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { ArrowRight, Check, Download, Inbox, Trash2, X } from 'lucide-react'
+import { ArrowRight, Check, Download, Inbox, Search, SlidersHorizontal, Trash2, X } from 'lucide-react'
 import Poster from '../media/Poster'
 import Button from '../ui/Button'
 import AcceptRequest from './AcceptRequest'
+import ChangeQuality from '../media/detail/ChangeQuality'
+import Releases from '../media/detail/Releases'
 import { requestStatus, requests } from '../../services/requests'
 import { useIsAdmin } from '../../hooks/useAuth'
+import { useStatus } from '../../hooks/useMedia'
 import { relativeTime } from '../../lib/format'
 import { toast } from '../../store/uiStore'
 import { useT } from '../../i18n'
@@ -24,6 +27,10 @@ export default function RequestsPanel({ scope = 'mine' }) {
   const isAdmin = useIsAdmin()
   const manage = scope === 'all'
   const [accepting, setAccepting] = useState(null) // demande à accepter (catégorie et qualité Radarr / Sonarr)
+  const [editing, setEditing] = useState(null) // demande envoyée : { r, what: 'quality' | 'sources' }
+  const { data: status } = useStatus()
+  // Demande envoyée à Radarr / Sonarr : qualité, dossier et sources modifiables (administrateur principal seulement)
+  const editable = (r) => manage && r.status === 'sent' && (r.sent_to === 'radarr' || r.sent_to === 'sonarr') && !!status?.[r.sent_to]?.configured
   const { data, isLoading } = useQuery({ queryKey: ['requests', scope], queryFn: () => requests.list(scope) })
   const act = useMutation({
     mutationFn: ({ fn }) => fn(),
@@ -104,6 +111,16 @@ export default function RequestsPanel({ scope = 'mine' }) {
                     </Button>
                   </>
                 )}
+                {editable(r) && (
+                  <>
+                    <Button size="sm" variant="ghost" title={t('Qualité et dossier')} aria-label={t('Qualité et dossier')} onClick={() => setEditing({ r, what: 'quality' })}>
+                      <SlidersHorizontal className="h-4 w-4" />
+                    </Button>
+                    <Button size="sm" variant="ghost" title={t('Choix de la source')} aria-label={t('Choix de la source')} onClick={() => setEditing({ r, what: 'sources' })}>
+                      <Search className="h-4 w-4" />
+                    </Button>
+                  </>
+                )}
                 {(manage || pending) && (
                   <Button size="sm" variant="ghost" title={manage ? t('Supprimer') : t('Retirer ma demande')} onClick={() => act.mutate({ fn: () => requests.remove(r.id) })}>
                     <Trash2 className="h-4 w-4" />
@@ -116,6 +133,8 @@ export default function RequestsPanel({ scope = 'mine' }) {
       </div>
       {footer}
       {accepting && <AcceptRequest request={accepting} onClose={() => setAccepting(null)} />}
+      {editing?.what === 'quality' && <ChangeQuality d={{ id: editing.r.tmdb_id, title: editing.r.title }} mediaType={editing.r.media_type} onClose={() => setEditing(null)} />}
+      {editing?.what === 'sources' && <Releases d={{ id: editing.r.tmdb_id, title: editing.r.title }} mediaType={editing.r.media_type} onClose={() => setEditing(null)} />}
     </div>
   )
 }

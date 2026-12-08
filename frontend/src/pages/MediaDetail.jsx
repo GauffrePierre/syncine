@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useNavigate, useParams } from 'react-router'
-import { Check, ChevronLeft, Clapperboard, Clock, Download, Heart, Play, Star, X } from 'lucide-react'
+import { Check, ChevronLeft, Clapperboard, Clock, Download, ExternalLink, Heart, Loader2, Play, Star, X } from 'lucide-react'
 import { requestStatus } from '../services/requests'
 import Poster from '../components/media/Poster'
 import MediaRow from '../components/media/MediaRow'
@@ -33,7 +33,8 @@ import { currentLocale, fmtNumber, useT } from '../i18n'
 import WatchlistButton from '../components/ui/WatchlistButton'
 import { SourceChips } from './Watchlist'
 import WatchLink from '../components/ui/WatchLink'
-import { useRequestTitle } from '../hooks/useRequestTitle'
+import { useCancelRequest, useRequestTitle } from '../hooks/useRequestTitle'
+import { useIsAdmin } from '../hooks/useAuth'
 
 function RatingPill({ label, value, sub, color }) {
   return (
@@ -47,12 +48,43 @@ function RatingPill({ label, value, sub, color }) {
   )
 }
 
-// « Demander l'ajout » : via Seerr si connecté, sinon en attente pour l'administrateur
+// « Demander l'ajout » : via Seerr si connecté, sinon en attente pour l'administrateur. Demande en cours : un nouveau
+// clic l'annule (membre : la sienne tant qu'elle est en attente ; administrateur : toute demande en cours).
 function RequestButton({ d }) {
   const t = useT()
+  const isAdmin = useIsAdmin()
   const { ask, busy, dialog } = useRequestTitle(d)
+  const { cancel, busy: cancelling } = useCancelRequest()
   const seerrState = d.seerr?.configured && ['pending', 'processing', 'partially_available', 'available'].includes(d.seerr.status) ? d.seerr : null
   const req = d.request
+  if (req?.id && (isAdmin || req.status === 'pending')) {
+    const href = safeUrl(req.seerr_url)
+    return (
+      <>
+        <button
+          onClick={() => cancel(req, d.title)}
+          disabled={cancelling}
+          title={t('Cliquer pour annuler la demande')}
+          className="group/req ml-1 inline-flex items-center rounded-lg bg-seerr/15 px-2 py-1 text-[11px] font-medium text-seerr transition hover:bg-red-500/15 hover:text-red-400"
+        >
+          {/* Les deux libellés occupent la même case : la pastille garde sa largeur au survol */}
+          <span className="grid">
+            <span className="col-start-1 row-start-1 inline-flex items-center gap-1 group-hover/req:invisible">
+              {cancelling ? <Loader2 className="h-3 w-3 animate-spin" /> : <Clock className="h-3 w-3" />} {t(requestStatus(req).label)}
+            </span>
+            <span className="invisible col-start-1 row-start-1 inline-flex items-center justify-center gap-1 group-hover/req:visible">
+              <X className="h-3 w-3" /> {t('Annuler')}
+            </span>
+          </span>
+        </button>
+        {href && (
+          <a href={href} target="_blank" rel="noreferrer" title={t('Voir dans Seerr')} className="ml-1 text-seerr hover:text-text">
+            <ExternalLink className="h-3.5 w-3.5" />
+          </a>
+        )}
+      </>
+    )
+  }
   if (seerrState || req) {
     const label = t(seerrState ? seerrState.label : requestStatus(req).label)
     const href = safeUrl(seerrState?.url || req?.seerr_url)

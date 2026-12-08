@@ -68,8 +68,8 @@ MOVIE = {"id": 9, "hasFile": True, "monitored": False, "qualityProfileId": 4, "m
 
 def test_movie_state_and_quality_change_replacing_the_file(monkeypatch):
     c, fake = _client(monkeypatch, "radarr", {("GET", "/movie"): [MOVIE]})
-    assert asyncio.run(c.movie_state(603)) == {"present": True, "quality_profile": 4, "files": [{"quality": "WEBDL-1080p", "size_gb": 2.3}]}
-    assert asyncio.run(c.change_movie_quality(603, 5, replace=True)) == {"deleted": 1}
+    assert asyncio.run(c.movie_state(603)) == {"present": True, "quality_profile": 4, "root_folder": None, "files": [{"quality": "WEBDL-1080p", "size_gb": 2.3}]}
+    assert asyncio.run(c.change_movie_quality(603, 5, replace=True)) == {"deleted": 1, "moved": False, "searching": True}
     assert fake.sent("PUT", "/movie/9")[0]["qualityProfileId"] == 5
     assert [m for m, p, *_ in fake.calls if p == "/moviefile/77"] == ["DELETE"]
     assert fake.sent("POST", "/command") == [{"name": "MoviesSearch", "movieIds": [9]}]
@@ -77,7 +77,7 @@ def test_movie_state_and_quality_change_replacing_the_file(monkeypatch):
 
 def test_movie_quality_change_without_replacing_keeps_the_file(monkeypatch):
     c, fake = _client(monkeypatch, "radarr", {("GET", "/movie"): [MOVIE]})
-    assert asyncio.run(c.change_movie_quality(603, 5, replace=False)) == {"deleted": 0}
+    assert asyncio.run(c.change_movie_quality(603, 5, replace=False))["deleted"] == 0
     assert not [1 for m, *_ in fake.calls if m == "DELETE"]
 
 
@@ -88,7 +88,7 @@ def test_series_quality_change_only_touches_the_chosen_seasons(monkeypatch):
     c, fake = _client(monkeypatch, "sonarr", {("GET", "/series"): [series], ("GET", "/episodefile"): files})
     state = asyncio.run(c.series_state(1))
     assert state["seasons"] == [{"number": 1, "files": 0, "episodes": 0}, {"number": 2, "files": 3, "episodes": 8}]
-    assert asyncio.run(c.change_series_quality(1, 6, replace=True, seasons=[2])) == {"deleted": 2}
+    assert asyncio.run(c.change_series_quality(1, 6, replace=True, seasons=[2]))["deleted"] == 2
     body = fake.sent("PUT", "/series/5")[0]
     assert body["qualityProfileId"] == 6 and [s.get("monitored") for s in body["seasons"]] == [None, True, True]
     assert fake.sent("DELETE", "/episodefile/bulk") == [{"episodeFileIds": [21, 22]}]
@@ -98,7 +98,7 @@ def test_series_quality_change_only_touches_the_chosen_seasons(monkeypatch):
 def test_whole_series_replaced_uses_one_series_search(monkeypatch):
     series = {"id": 5, "seasons": [{"seasonNumber": 1}, {"seasonNumber": 2}]}
     c, fake = _client(monkeypatch, "sonarr", {("GET", "/series"): [series], ("GET", "/episodefile"): [{"id": 11, "seasonNumber": 1}, {"id": 1, "seasonNumber": 0}]})
-    assert asyncio.run(c.change_series_quality(1, 6, replace=True)) == {"deleted": 1}  # pas les épisodes spéciaux
+    assert asyncio.run(c.change_series_quality(1, 6, replace=True))["deleted"] == 1  # pas les épisodes spéciaux
     assert fake.sent("POST", "/command") == [{"name": "SeriesSearch", "seriesId": 5}]
 
 
@@ -108,7 +108,7 @@ def test_quality_change_is_for_the_main_admin_only(fresh, monkeypatch):  # noqa:
     _configure()
     changed = []
 
-    async def change(self, tmdb_id, quality_profile, replace):
+    async def change(self, tmdb_id, quality_profile, replace, root_folder=None, search=True):
         changed.append((tmdb_id, quality_profile, replace))
         return {"deleted": 1 if replace else 0}
 

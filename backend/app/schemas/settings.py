@@ -4,7 +4,7 @@ from typing import Annotated, Literal
 from pydantic import BaseModel, Field, StringConstraints
 
 from app.models import UserSettings
-from app.services import arr_categories
+from app.services import arr_categories, arr_night
 
 SECRET_FIELDS = (
     "tmdb_api_key", "plex_token", "trakt_client_secret", "seerr_api_key", "youtube_api_key", "jellyfin_api_key", "radarr_api_key",
@@ -39,9 +39,11 @@ class SettingsOut(BaseModel):
     radarr_url: str
     radarr_categories: list[dict]
     radarr_qualities: list[int]
+    radarr_night: dict
     sonarr_url: str
     sonarr_categories: list[dict]
     sonarr_qualities: list[int]
+    sonarr_night: dict
     letterboxd_username: str
     justwatch_enabled: bool
     cinemas: list[dict]
@@ -84,9 +86,11 @@ class SettingsOut(BaseModel):
             radarr_url=s.radarr_url if admin else "",
             radarr_categories=arr_categories.load(s, "radarr") if admin else [],
             radarr_qualities=arr_categories.qualities(s, "radarr") if admin else [],
+            radarr_night=arr_night.config_of(s, "radarr") if admin else {},
             sonarr_url=s.sonarr_url if admin else "",
             sonarr_categories=arr_categories.load(s, "sonarr") if admin else [],
             sonarr_qualities=arr_categories.qualities(s, "sonarr") if admin else [],
+            sonarr_night=arr_night.config_of(s, "sonarr") if admin else {},
             letterboxd_username=s.letterboxd_username,
             justwatch_enabled=s.justwatch_enabled,
             cinemas=s.cinema_list,
@@ -128,6 +132,17 @@ class ArrCategory(BaseModel):
     quality_profile: int = Field(default=0, ge=0)
 
 
+class NightSearch(BaseModel):
+    """Recherche nocturne des manquants (services/arr_night.py) : plage horaire locale HH:MM, nombre maximal de
+    recherches par nuit, jours avant de rechercher à nouveau un même titre."""
+
+    enabled: bool = False
+    start: Annotated[str, StringConstraints(pattern=r"^([01]\d|2[0-3]):[0-5]\d$")]
+    end: Annotated[str, StringConstraints(pattern=r"^([01]\d|2[0-3]):[0-5]\d$")]
+    max: int = Field(ge=1, le=500)
+    days: int = Field(ge=1, le=90)
+
+
 class SettingsUpdate(BaseModel):
     """Tous les champs sont optionnels : seuls ceux envoyés sont modifiés. Une chaîne vide efface."""
 
@@ -143,10 +158,12 @@ class SettingsUpdate(BaseModel):
     radarr_api_key: Text | None = None
     radarr_categories: list[ArrCategory] | None = Field(default=None, max_length=20)
     radarr_qualities: list[Annotated[int, Field(gt=0)]] | None = Field(default=None, max_length=50)
+    radarr_night: NightSearch | None = None
     sonarr_url: Text | None = None
     sonarr_api_key: Text | None = None
     sonarr_categories: list[ArrCategory] | None = Field(default=None, max_length=20)
     sonarr_qualities: list[Annotated[int, Field(gt=0)]] | None = Field(default=None, max_length=50)
+    sonarr_night: NightSearch | None = None
     # Pseudo Letterboxd (placé dans l'adresse du flux) : lettres, chiffres et tirets bas seulement
     letterboxd_username: Annotated[str, StringConstraints(strip_whitespace=True, pattern=r"^@?[A-Za-z0-9_]{0,40}$")] | None = None
     justwatch_enabled: bool | None = None

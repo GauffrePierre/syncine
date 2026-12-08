@@ -7,7 +7,7 @@ import { useT } from '../../i18n'
 /**
  * Bouton watchlist à deux états bien distincts.
  * - Absent : « + Watchlist ».
- * - Présent : marque-page plein coloré + « Dans ta watchlist » + coche verte ; au survol : « Retirer ».
+ * - Présent : marque-page plein coloré + « Dans ta watchlist » + coche verte ; au survol : « Retirer », à largeur égale.
  */
 export default function WatchlistButton({ item, primary = false, size = 'md' }) {
   const t = useT()
@@ -16,6 +16,7 @@ export default function WatchlistButton({ item, primary = false, size = 'md' }) 
   const remove = useRemoveFromWatchlist()
   const [hover, setHover] = useState(false)
   const ref = { mediaType: item.media_type, id: item.id, title: item.title }
+  const gap = size === 'sm' ? 'gap-1.5' : 'gap-2'
 
   if (!inWatchlist) {
     return (
@@ -35,19 +36,19 @@ export default function WatchlistButton({ item, primary = false, size = 'md' }) 
       title={t('Cliquer pour retirer de la watchlist')}
       className={`!border-emerald-500/50 !bg-emerald-500/10 ${hover ? '!border-red-400/60 !bg-red-500/10' : ''}`}
     >
-      {hover ? (
-        <>
-          <X className="h-4 w-4 text-red-400" /> {t('Retirer')}
-        </>
-      ) : (
-        <>
+      {/* Les deux libellés occupent la même case : le bouton garde sa largeur au survol */}
+      <span className="grid place-items-center">
+        <span className={`col-start-1 row-start-1 inline-flex items-center ${gap} ${hover ? 'invisible' : ''}`}>
           <Bookmark className="h-4 w-4 fill-accent text-accent" />
           {/* Petits écrans : libellé court, pour garder les boutons sur une ligne */}
           <span className="sm:hidden">{t('Watchlist')}</span>
           <span className="hidden sm:inline">{t('Dans ta watchlist')}</span>
           <CheckCircle2 className="h-4 w-4 fill-emerald-500 text-bg" />
-        </>
-      )}
+        </span>
+        <span className={`col-start-1 row-start-1 inline-flex items-center ${gap} ${hover ? '' : 'invisible'}`}>
+          <X className="h-4 w-4 text-red-400" /> {t('Retirer')}
+        </span>
+      </span>
     </Button>
   )
 }

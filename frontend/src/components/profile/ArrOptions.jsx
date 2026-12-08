@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Loader2, Plus, Trash2 } from 'lucide-react'
 import Button from '../ui/Button'
+import NightSearch from './NightSearch'
 import { arr } from '../../services/arr'
 import { useUpdateSettings } from '../../hooks/useMedia'
 import { toast } from '../../store/uiStore'
@@ -163,6 +164,7 @@ export default function ArrOptions({ kind, settings, configured }) {
         )}
       </div>
       {incomplete && <p className="text-xs text-amber-500">{t('Crée au moins une catégorie avec son dossier et sa qualité : en attendant, les demandes ne partent pas vers {name}.', { name })}</p>}
+      <NightSearch kind={kind} settings={settings} />
     </div>
   )
 }

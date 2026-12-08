@@ -72,6 +72,9 @@ class UserSettings(Base):
     # Qualités proposées en acceptant une demande (JSON : ids de profils) ; vide = toutes
     radarr_qualities: Mapped[str] = mapped_column(Text, default="[]")
     sonarr_qualities: Mapped[str] = mapped_column(Text, default="[]")
+    # Recherche nocturne des manquants (JSON : enabled, start, end, max, days ; voir services/arr_night.py)
+    radarr_night: Mapped[str] = mapped_column(Text, default="{}")
+    sonarr_night: Mapped[str] = mapped_column(Text, default="{}")
 
     # Letterboxd (RSS public)
     letterboxd_username: Mapped[str] = mapped_column(String, default="")

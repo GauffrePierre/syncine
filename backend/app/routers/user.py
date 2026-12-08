@@ -58,6 +58,8 @@ async def update_settings(body: SettingsUpdate, ctx: Ctx = Depends(get_ctx)):
             s.country_code = value.upper()
         elif field in ("notify_episode_via", "notify_movie_via", "notify_episode_when", "family_kids"):
             setattr(s, field, json.dumps(sorted(set(value))))
+        elif field in ("radarr_night", "sonarr_night"):
+            setattr(s, field, json.dumps(value))
         elif field in ("radarr_qualities", "sonarr_qualities"):
             setattr(s, field, json.dumps(sorted(set(value))))
         elif field in ("radarr_categories", "sonarr_categories"):

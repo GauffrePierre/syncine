@@ -4,6 +4,30 @@ Notable changes in each SynCiné version (named CinéSync up to 1.0.2). Each sec
 [GitHub Releases](https://github.com/GauffrePierre/syncine/releases). Docker image: `ghcr.io/gauffrepierre/syncine`
 (from 1.1.0). The database is migrated automatically when a new version starts.
 
+## 1.7.0 - 2026-12-08
+
+Radarr / Sonarr, for the administrator:
+
+- Choose the source: from a title page, see the releases your indexers found for a movie, a season or an episode,
+  next to the file you already have, with the one Radarr / Sonarr would pick on top. Sort by quality, size, age or
+  seeders, filter 1080p / 2160p. Rejected releases stay visible, greyed, with Radarr / Sonarr's reason translated into
+  your language, and can still be downloaded. A download always asks for a confirmation.
+- Quality and folder: change a title's quality or category, even right after its request. Another category moves the
+  files already downloaded to its folder. From the source choice, changing the quality starts nothing on its own: the
+  list is searched again so you pick the new version, which replaces the old one when it is imported.
+- The request window offers "Send" (Radarr / Sonarr search by themselves) or "Accept and search for sources". If no
+  source is downloaded afterwards: "Cancel the request" or "Leave it to automatic search".
+- Cancel a request by clicking it again (title page or poster). Members can cancel their own request while it is
+  pending. Downloads in progress are stopped; the title is removed from Radarr / Sonarr if it has no file yet,
+  otherwise the files are kept and nothing more is downloaded.
+- Night search for missing movies and episodes: Radarr and Sonarr only search a title when it is added, then only
+  through their RSS feed, so a release published before the expected date, or a missed episode, is never picked up.
+  Within the window you choose, SynCiné runs those searches one at a time each night, with a pause between two, a
+  maximum per night, and a stop if an indexer is cut off for too many requests. Off by default: Profile → Connections
+  → Radarr / Sonarr, with a preview of the next night and a journal of the last ones.
+- Fixes: the watchlist button keeps its width when "Remove" shows; a series just added to Sonarr waits for its
+  episodes before the source search; Dependabot no longer proposes a new Python version for the Docker image.
+
 ## 1.6.4 - 2026-12-08
 
 - Upcoming: titles you marked "Not interested" no longer show in "New on your platforms" or in the calendar view.

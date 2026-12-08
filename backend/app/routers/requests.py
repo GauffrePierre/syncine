@@ -296,6 +296,29 @@ def update_request(request_id: int, body: RequestUpdate, ctx: Ctx = Depends(get_
     return _out(ctx, req, _names(ctx))
 
 
+@router.post("/{request_id}/cancel")
+async def cancel_request(request_id: int, ctx: Ctx = Depends(get_ctx)):
+    """Annuler une demande en recliquant sur son bouton : un membre, la sienne tant qu'elle est en attente ;
+    l'administrateur, toute demande en cours. Envoyée à Radarr / Sonarr (administrateur principal) : téléchargements en
+    cours arrêtés, titre retiré s'il n'a encore aucun fichier ; sinon fichiers gardés et titre plus surveillé."""
+    req = _get(ctx, request_id, admin=False)
+    if req.status not in OPEN:
+        raise HTTPException(409, "Cette demande n'est plus en cours")
+    if not ctx.is_admin and req.status != "pending":
+        raise HTTPException(403, "Seules les demandes en attente peuvent être retirées")
+    arr_state = None
+    if req.status == "sent" and req.sent_to in ("radarr", "sonarr") and ctx.server_admin:
+        arr = ctx.radarr if req.sent_to == "radarr" else ctx.sonarr
+        external = req.tmdb_id if req.media_type == "movie" else (await _tmdb_raw(ctx, "tv", req.tmdb_id)).get("external_ids", {}).get("tvdb_id")
+        if arr is not None and external:
+            arr_state = await arr.withdraw(int(external))
+    if req.user_id != ctx.user.id:
+        _notify(ctx, req.user_id, req, "Ta demande « {title} » a été annulée")
+    ctx.db.delete(req)
+    ctx.db.commit()
+    return {"ok": True, "arr": arr_state}
+
+
 @router.delete("/{request_id}")
 def delete_request(request_id: int, ctx: Ctx = Depends(get_ctx)):
     req = _get(ctx, request_id, admin=False)

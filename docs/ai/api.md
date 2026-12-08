@@ -153,6 +153,7 @@ Regenerate: see `docs/ai/recipes.md` → *Regenerate this file*.
 | GET | `/api/requests/choices/{media_type}/{tmdb_id}` | `new_request_choices` | admin | same as below, for the admin's own request from a title page |
 | GET | `/api/requests/{request_id}/accept` | `accept_options` | admin | destination, categories (suggested one), quality profiles |
 | POST | `/api/requests/{request_id}/send` | `send_request` | admin | accepts (optional `category`, `quality_profile`): Radarr / Sonarr, else Seerr |
+| POST | `/api/requests/{request_id}/cancel` | `cancel_request` | session | cancel by clicking again: a member their own pending one; an admin any open one (member notified). Sent to Radarr / Sonarr + main admin: its queued downloads are removed from the client, then the title is removed if it has no file yet, else kept unmonitored (files untouched); returns `arr`: absent / kept / removed |
 | PATCH | `/api/requests/{request_id}` | `update_request` | session |  |
 | DELETE | `/api/requests/{request_id}` | `delete_request` | session |  |
 
@@ -161,8 +162,17 @@ Regenerate: see `docs/ai/recipes.md` → *Regenerate this file*.
 | Method | Path | Handler | Access | Notes |
 |---|---|---|---|---|
 | GET | `/api/arr/{kind}/options` | `options` | server admin | Radarr / Sonarr root folders and quality profiles |
-| GET | `/api/arr/title/{media_type}/{tmdb_id}` | `title_quality` | server admin | title in Radarr / Sonarr: current profile, files or seasons, offered profiles |
-| POST | `/api/arr/title/{media_type}/{tmdb_id}/quality` | `change_quality` | server admin | new profile + search; `replace` deletes current files (chosen seasons) first |
+| GET | `/api/arr/{kind}/night` | `night_journal` | server admin | night search for missing titles: `running` (start of the current pass) and `log` (last passes: night, candidates, searched, grabbed, stop, items) |
+| GET | `/api/arr/{kind}/night/preview` | `night_preview` | server admin | what the next night would search, in order (`count`, `max`, `items`: label, missing, last, since); nothing is started |
+| GET | `/api/arr/title/{media_type}/{tmdb_id}` | `title_quality` | server admin | title in Radarr / Sonarr: current profile, root folder and matching `category`, files or seasons, `categories`, offered profiles (absent: suggested category) |
+| POST | `/api/arr/title/{media_type}/{tmdb_id}/quality` | `change_quality` | server admin | new profile (+ optional `category`: moves to its folder with `moveFiles`, relabels sent requests) + search; `replace` deletes current files (chosen seasons) first, before any move; `search=false` (from the source choice): no automatic search, the admin picks the source and Radarr / Sonarr replace the file on import |
+| POST | `/api/arr/title/{media_type}/{tmdb_id}/add` | `add_title` | server admin | add without automatic search (`category`, `quality_profile`, `title`/`year`/`poster`), for interactive search; records the request as sent (a member's pending one is accepted and the member notified); returns `state` (added / listed / available) and `request_id`; a new series waits up to 10 s for Sonarr's episodes |
+| POST | `/api/arr/title/{media_type}/{tmdb_id}/search` | `auto_search` | server admin | no source chosen: Radarr / Sonarr search and download by themselves (MoviesSearch / SeriesSearch) |
+| POST | `/api/arr/title/{media_type}/{tmdb_id}/undo` | `undo_add` | server admin | no source chosen, add cancelled (`request_id`, `remove` = the title was just added): withdrawn from Radarr / Sonarr; the admin's request is deleted, a member's goes back to pending |
+| GET | `/api/arr/title/tv/{tmdb_id}/episodes?season=` | `episodes` | server admin | Sonarr episodes of a season (id, number, title, has_file) |
+| GET | `/api/arr/title/{media_type}/{tmdb_id}/releases?season=&episode=` | `releases` | server admin | interactive search (`/release`, up to 150 s): sources in Radarr / Sonarr order, `recommended` = first approved; rejection reasons become French templates + params (`services/arr_reasons.py`), translated client-side |
+| GET | `/api/arr/title/{media_type}/{tmdb_id}/files?season=&episode=` | `files` | server admin | files already downloaded (movie, season or episode: name, quality, size, video, audio, languages, format score), to compare with sources |
+| POST | `/api/arr/title/{media_type}/{tmdb_id}/grab` | `grab` | server admin | download a source (`guid`, `indexer_id`), even a rejected one; 410 when Radarr / Sonarr's 30-min cache expired |
 
 ## `search.py`
 

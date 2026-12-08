@@ -47,7 +47,7 @@ In **Profile**:
 8. **My account → Two-factor authentication** (recommended): scan the QR code with an authenticator app (Aegis, Google Authenticator, Bitwarden…) and keep the recovery codes. Lost phone? Use a recovery code, or ask the administrator to reset it.
 
 ### Request a film or series (Plex, Jellyfin or Emby accounts)
-Requests add a title to the server, so they are offered to accounts linked to the media server. On the page of a title that isn't in the library: **Request it**. Depending on the administrator's settings, the request goes straight through, or they receive and handle it; you're notified either way. Track your requests in **Profile → My requests**.
+Requests add a title to the server, so they are offered to accounts linked to the media server. On the page of a title that isn't in the library: **Request it**. Depending on the administrator's settings, the request goes straight through, or they receive and handle it; you're notified either way. Track your requests in **Profile → My requests**. While it is pending, clicking the request again (on the title page) cancels it.
 
 ### Install the app on your phone
 - **iPhone / iPad**: Safari → **Share → Add to Home Screen**. "Play on Plex" will offer to open the Plex app.

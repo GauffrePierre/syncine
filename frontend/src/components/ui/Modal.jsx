@@ -4,14 +4,15 @@ import { AnimatePresence, motion } from 'motion/react'
 import { X } from 'lucide-react'
 import { useT } from '../../i18n'
 
-export default function Modal({ open, onClose, title, children, className = '' }) {
+// closable={false} : ni croix, ni Échap, ni clic à côté (un choix est attendu dans la fenêtre)
+export default function Modal({ open, onClose, title, children, className = '', closable = true }) {
   const t = useT()
   useEffect(() => {
-    if (!open) return
+    if (!open || !closable) return
     const onKey = (e) => e.key === 'Escape' && onClose?.()
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [open, onClose])
+  }, [open, onClose, closable])
 
   return createPortal(
     <AnimatePresence>
@@ -21,7 +22,7 @@ export default function Modal({ open, onClose, title, children, className = '' }
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
-          onClick={onClose}
+          onClick={closable ? onClose : undefined}
         >
           <motion.div
             className={`pb-safe w-full max-w-md rounded-t-3xl border border-line bg-bg2 p-6 shadow-2xl sm:rounded-3xl ${className}`}
@@ -35,9 +36,11 @@ export default function Modal({ open, onClose, title, children, className = '' }
           >
             <div className="mb-4 flex items-center justify-between">
               <h2 className="text-lg font-semibold">{title}</h2>
-              <button onClick={onClose} className="rounded-full p-1.5 text-text2 hover:bg-bg3 hover:text-text" aria-label={t('Fermer')}>
-                <X className="h-5 w-5" />
-              </button>
+              {closable && (
+                <button onClick={onClose} className="rounded-full p-1.5 text-text2 hover:bg-bg3 hover:text-text" aria-label={t('Fermer')}>
+                  <X className="h-5 w-5" />
+                </button>
+              )}
             </div>
             {children}
           </motion.div>

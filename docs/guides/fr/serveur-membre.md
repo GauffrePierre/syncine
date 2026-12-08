@@ -47,7 +47,7 @@ Dans **Profil** :
 8. **Mon compte → Double authentification** (conseillé) : scanne le QR code avec une application d'authentification (Aegis, Google Authenticator, Bitwarden…) et garde les codes de secours. Téléphone perdu ? Utilise un code de secours, ou demande à l'administrateur de la réinitialiser.
 
 ### Demander un film ou une série (comptes Plex, Jellyfin ou Emby)
-Les demandes servent à ajouter un titre au serveur : elles sont proposées aux comptes reliés au serveur multimédia. Sur la fiche d'un titre absent de la bibliothèque : **Demander l'ajout**. Selon ce qu'a réglé l'administrateur, la demande part directement, ou il la reçoit et la traite ; tu es prévenu dans les notifications. Suis tes demandes dans **Profil → Mes demandes**.
+Les demandes servent à ajouter un titre au serveur : elles sont proposées aux comptes reliés au serveur multimédia. Sur la fiche d'un titre absent de la bibliothèque : **Demander l'ajout**. Selon ce qu'a réglé l'administrateur, la demande part directement, ou il la reçoit et la traite ; tu es prévenu dans les notifications. Suis tes demandes dans **Profil → Mes demandes**. Tant qu'elle est en attente, un nouveau clic sur la demande (sur la fiche) l'annule.
 
 ### Installer l'appli sur ton téléphone
 - **iPhone / iPad** : Safari → **Partager → Sur l'écran d'accueil**. « Lire sur Plex » te proposera d'ouvrir l'app Plex.

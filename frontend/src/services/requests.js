@@ -18,6 +18,8 @@ export const requests = {
   accept: (id, choice) => api.post(`/requests/${id}/send`, choice || undefined),
   setStatus: (id, status) => api.patch(`/requests/${id}`, { status }),
   remove: (id) => api.del(`/requests/${id}`),
+  // Annuler en recliquant : retirée aussi de Radarr / Sonarr si rien n'est encore téléchargé (administrateur principal)
+  cancel: (id) => api.post(`/requests/${id}/cancel`),
 }
 
 export const REQUEST_STATUS = {

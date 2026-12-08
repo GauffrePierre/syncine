@@ -20,6 +20,9 @@ TEMPLATES: dict[str, str] = {
     "Ta demande « {title} » est disponible sur Plex": "Your request “{title}” is available on Plex",
     'Ta demande « {title} » est disponible sur {server}': 'Your request “{title}” is available on {server}',
     "Ta demande « {title} » a été refusée": "Your request “{title}” was declined",
+    "Ta demande « {title} » a été annulée": "Your request “{title}” was cancelled",
+    "Recherche nocturne {service} : {n} sorties envoyées au téléchargement": "Night search {service}: {n} releases sent to download",
+    "Recherche nocturne {service} : 1 sortie envoyée au téléchargement": "Night search {service}: 1 release sent to download",
     "Plusieurs codes de double authentification incorrects : si ce n'était pas toi, change ton mot de passe.": (
         "Several incorrect two-factor codes: if it wasn't you, change your password."
     ),
@@ -50,6 +53,9 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "Ta demande « {title} » est disponible sur Plex": "La tua richiesta “{title}” è disponibile su Plex",
         'Ta demande « {title} » est disponible sur {server}': 'La tua richiesta “{title}” è disponibile su {server}',
         "Ta demande « {title} » a été refusée": "La tua richiesta “{title}” è stata rifiutata",
+        "Ta demande « {title} » a été annulée": "La tua richiesta “{title}” è stata annullata",
+        "Recherche nocturne {service} : {n} sorties envoyées au téléchargement": "Ricerca notturna {service}: {n} release inviate al download",
+        "Recherche nocturne {service} : 1 sortie envoyée au téléchargement": "Ricerca notturna {service}: 1 release inviata al download",
         "Plusieurs codes de double authentification incorrects : si ce n'était pas toi, change ton mot de passe.": (
             "Diversi codici di autenticazione a due fattori errati: se non eri tu, cambia la password."
         ),
@@ -76,6 +82,9 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "Ta demande « {title} » est disponible sur Plex": "Deine Anfrage „{title}“ ist auf Plex verfügbar",
         'Ta demande « {title} » est disponible sur {server}': 'Deine Anfrage „{title}“ ist auf {server} verfügbar',
         "Ta demande « {title} » a été refusée": "Deine Anfrage „{title}“ wurde abgelehnt",
+        "Ta demande « {title} » a été annulée": "Deine Anfrage „{title}“ wurde storniert",
+        "Recherche nocturne {service} : {n} sorties envoyées au téléchargement": "Nächtliche Suche {service}: {n} Releases zum Download geschickt",
+        "Recherche nocturne {service} : 1 sortie envoyée au téléchargement": "Nächtliche Suche {service}: 1 Release zum Download geschickt",
         "Plusieurs codes de double authentification incorrects : si ce n'était pas toi, change ton mot de passe.": (
             "Mehrere falsche Zwei-Faktor-Codes: Wenn du das nicht warst, ändere dein Passwort."
         ),
@@ -102,6 +111,9 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "Ta demande « {title} » est disponible sur Plex": "Tu petición «{title}» está disponible en Plex",
         'Ta demande « {title} » est disponible sur {server}': 'Tu petición «{title}» está disponible en {server}',
         "Ta demande « {title} » a été refusée": "Tu petición «{title}» ha sido rechazada",
+        "Ta demande « {title} » a été annulée": "Tu petición «{title}» ha sido cancelada",
+        "Recherche nocturne {service} : {n} sorties envoyées au téléchargement": "Búsqueda nocturna {service}: {n} lanzamientos enviados a descargar",
+        "Recherche nocturne {service} : 1 sortie envoyée au téléchargement": "Búsqueda nocturna {service}: 1 lanzamiento enviado a descargar",
         "Plusieurs codes de double authentification incorrects : si ce n'était pas toi, change ton mot de passe.": (
             "Varios códigos de verificación en dos pasos incorrectos: si no fuiste tú, cambia tu contraseña."
         ),
