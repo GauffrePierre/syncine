@@ -16,6 +16,7 @@ const STOPS = {
   indexer: 'arrêt : indexeur coupé (trop de requêtes)',
   error: 'interrompue',
   disabled: 'désactivée en cours de nuit',
+  restart: 'interrompue par un redémarrage',
 }
 
 /**
@@ -24,6 +25,11 @@ const STOPS = {
  * recherches de ce qui manque (voir services/arr_night.py). Désactivée par défaut. Aperçu : ce que la prochaine nuit
  * chercherait ; journal : les dernières nuits.
  */
+// Sources au titre traduit ou original reprises par SynCiné (Sonarr les refusait comme « Unknown Series »)
+const translated = (e) => (e.items || []).reduce((n, i) => n + (i.translated || 0), 0)
+// Reportages acceptés en VOSTFR passé le délai réglé (services/arr_vost.py)
+const vost = (e) => (e.items || []).reduce((n, i) => n + (i.vost || 0), 0)
+
 export default function NightSearch({ kind, settings }) {
   const t = useT()
   const update = useUpdateSettings()
@@ -71,6 +77,13 @@ export default function NightSearch({ kind, settings }) {
           <input type="number" min={1} max={90} value={cfg.days} onChange={(e) => set({ days: Math.max(1, Math.min(90, Number(e.target.value) || 1)) })} className={input} />
         </label>
       </div>
+      <label className="block">
+        <span className="mb-1 block text-[11px] text-text3">{t('Reportages : VOSTFR acceptée après (heures, 0 = jamais)')}</span>
+        <input type="number" min={0} max={2160} value={cfg.vost ?? 0} onChange={(e) => set({ vost: Math.max(0, Math.min(2160, Number(e.target.value) || 0)) })} className={`${input} sm:w-40`} />
+        <span className="mt-1 block text-[11px] text-text3">
+          {t('Un documentaire sans version française passé ce délai après sa sortie (ou son ajout) reçoit une source VOSTFR, choisie avec les autres règles de {name} (qualité, taille, formats).', { name })}
+        </span>
+      </label>
       <div className="flex flex-wrap gap-2">
         {dirty && (
           <Button size="sm" variant="primary" loading={update.isPending} disabled={!cfg.start || !cfg.end || cfg.start === cfg.end} onClick={save}>
@@ -97,6 +110,7 @@ export default function NightSearch({ kind, settings }) {
                   <li key={k}>
                     {i.label}
                     {i.missing > 1 && ` · ${t('{n} épisodes', { n: i.missing })}`}
+                    {i.vost && ` · ${t('VOSTFR acceptée')}`}
                     {' · '}
                     {i.last ? t('dernière recherche le {date}', { date: formatDate(i.last) }) : t('jamais cherché')}
                   </li>
@@ -114,8 +128,12 @@ export default function NightSearch({ kind, settings }) {
             <p key={e.started}>
               {formatDate(e.night)} ·{' '}
               {e.searched > 1 ? t('{n} recherches', { n: e.searched }) : t('{n} recherche', { n: e.searched })} ·{' '}
-              {e.grabbed > 1 ? t('{n} sorties envoyées', { n: e.grabbed }) : t('{n} sortie envoyée', { n: e.grabbed })} · {t(STOPS[e.stop] || e.stop)}
+              {e.grabbed > 1 ? t('{n} sorties envoyées', { n: e.grabbed }) : t('{n} sortie envoyée', { n: e.grabbed })}
+              {translated(e) > 0 && ` (${t('dont {n} au titre traduit', { n: translated(e) })})`}
+              {vost(e) > 0 && ` (${t('dont {n} reportages en VOSTFR', { n: vost(e) })})`} · {t(STOPS[e.stop] || e.stop)}
               {e.error && ` (${t(e.error)})`}
+              {e.stop !== 'restart' && e.restarts?.length > 0 &&
+                ` · ${e.restarts.length > 1 ? t('reprise après {n} redémarrages', { n: e.restarts.length }) : t('reprise après un redémarrage')}`}
             </p>
           ))}
         </div>

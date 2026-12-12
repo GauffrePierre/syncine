@@ -16,6 +16,7 @@ export default {
 
   // --- Barre haute & recherche ---
   'Rechercher…': 'Search…',
+  'Rechercher un film, une série, une personne…': 'Search for a movie, a series, a person…',
   Rechercher: 'Search',
   'Films, séries, ta bibliothèque…': 'Movies, series, your library…',
   Fermer: 'Close',
@@ -151,6 +152,15 @@ export default {
   'Demande envoyée à Sonarr': 'Request sent to Sonarr',
   'Envoyée à Radarr': 'Sent to Radarr',
   'Envoyée à Sonarr': 'Sent to Sonarr',
+  'En recherche': 'Searching',
+  'Sortie à venir': 'Release to come',
+  'En téléchargement': 'Downloading',
+  'Arrive sur {server}': 'Arriving on {server}',
+  'sortie le {date}': 'out on {date}',
+  '≈ {n} min': '≈ {n} min',
+  '≈ {n} h': '≈ {n} h',
+  '{have}/{total} épisodes': '{have}/{total} episodes',
+  '{have}/{total} épisode': '{have}/{total} episode',
   'Ta demande « {title} » a été acceptée': 'Your request “{title}” was accepted',
   'Ni Radarr ni Seerr ne sont prêts : règle-les dans Profil → Connexions': 'Neither Radarr nor Seerr is ready: set them up in Profile → Connections',
   'Ni Sonarr ni Seerr ne sont prêts : règle-les dans Profil → Connexions': 'Neither Sonarr nor Seerr is ready: set them up in Profile → Connections',
@@ -167,4 +177,7 @@ export default {
   'Sonarr connecté : crée une catégorie (dossier et qualité)': 'Sonarr connected: create a category (folder and quality)',
   'Recherche nocturne {service} : {n} sorties envoyées au téléchargement': 'Night search {service}: {n} releases sent to download',
   'Recherche nocturne {service} : 1 sortie envoyée au téléchargement': 'Night search {service}: 1 release sent to download',
+  'Pas de version qui convient': 'No suitable version',
+  'À vérifier': 'Needs a look',
+  'date inconnue': 'date unknown',
 }

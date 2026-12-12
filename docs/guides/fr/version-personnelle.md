@@ -1,6 +1,6 @@
 # Démarrer avec la version personnelle
 
-> Au premier démarrage, un **assistant** te guide en quelques écrans : langue et pays, plateformes, cinémas, comptes (Plex, Jellyfin, Trakt, Letterboxd) et notifications. Tu peux le passer et le relancer plus tard (Profil → Apparence → Revoir l’assistant de démarrage).
+> Au premier démarrage, un **assistant** te guide en quelques écrans : langue et pays, clé TMDB, bibliothèque (Plex, Jellyfin ou Emby), comptes (Trakt, Letterboxd), plateformes, cinémas et notifications, puis une courte prise en main. Tu peux le passer et le relancer plus tard (Profil → Préférences → Apparence → Revoir l’assistant de démarrage).
 
 Pour une seule personne : pas de comptes, pas de connexion obligatoire. Compte 10 minutes.
 

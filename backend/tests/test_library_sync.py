@@ -5,6 +5,7 @@ Les faux services n'écrivent nulle part : ils enregistrent les appels, qu'on v�
 
 import asyncio
 
+import pytest
 from sqlalchemy import select
 
 from app.models import MediaState
@@ -252,7 +253,8 @@ def test_dislike_hides_title_from_suggestions_and_trakt(db):
     r = row(db, ("movie", 9))
     assert r.disliked and not r.liked
     assert ("hide", ("movie", 9)) in trakt.calls
-    ctx.trakt = None  # excluded_keys interroge Trakt seulement s'il est connecté
+    # Les titres vus sur Trakt viennent de la base locale : aucun appel à Trakt (sa liste paginée faisait attendre la page)
+    trakt.watched_keys = lambda: pytest.fail("excluded_keys ne doit pas appeler Trakt")
     assert ("movie", 9) in asyncio.run(excluded_keys(ctx))
 
 
@@ -266,3 +268,18 @@ def test_account_writes_outside_the_library_are_not_repeated(db):
         pull(FakeCtx(db, trakt=trakt, plex_account=plex, plex=server))
     assert [c for c in plex.calls if c[0] == "watched"] == [("watched", ("movie", 14))]
     assert len([c for c in plex.calls if c[0] == "rate"]) == 1
+
+
+def test_plex_server_down_does_not_cancel_the_sync(db):
+    from app.services.errors import ServiceError
+
+    class Down(FakePlexServer):
+        async def library(self):
+            raise ServiceError("plex", "Serveur Plex injoignable : ConnectError")
+
+        async def index(self):
+            raise ServiceError("plex", "Serveur Plex injoignable : ConnectError")
+
+    ctx = FakeCtx(db, trakt=FakeTrakt(watchlist=[("movie", 1)], watched=[("movie", 2)]), plex=Down())
+    asyncio.run(library_sync.pull(ctx))  # avant : l'erreur annulait toute la synchronisation du compte
+    assert row(db, ("movie", 1)).in_watchlist and row(db, ("movie", 2)).watched

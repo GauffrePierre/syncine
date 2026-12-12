@@ -87,7 +87,7 @@ def test_series_quality_change_only_touches_the_chosen_seasons(monkeypatch):
     files = [{"id": 11, "seasonNumber": 1}, {"id": 21, "seasonNumber": 2}, {"id": 22, "seasonNumber": 2}, {"id": 1, "seasonNumber": 0}]
     c, fake = _client(monkeypatch, "sonarr", {("GET", "/series"): [series], ("GET", "/episodefile"): files})
     state = asyncio.run(c.series_state(1))
-    assert state["seasons"] == [{"number": 1, "files": 0, "episodes": 0}, {"number": 2, "files": 3, "episodes": 8}]
+    assert state["seasons"] == [{"number": 1, "files": 0, "episodes": 0, "monitored": True}, {"number": 2, "files": 3, "episodes": 8, "monitored": False}]
     assert asyncio.run(c.change_series_quality(1, 6, replace=True, seasons=[2]))["deleted"] == 2
     body = fake.sent("PUT", "/series/5")[0]
     assert body["qualityProfileId"] == 6 and [s.get("monitored") for s in body["seasons"]] == [None, True, True]

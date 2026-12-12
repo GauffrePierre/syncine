@@ -317,7 +317,7 @@ class TraktClient:
             "GET",
             f"/recommendations/{_key(media_type)}",
             params={"limit": limit, "ignore_collected": "true", "ignore_watchlisted": "true"},
-            ttl=3600,
+            ttl=6 * 3600,  # changent lentement ; la préparation des pages (toutes les 3 h) les garde prêtes
         )
         t = "movie" if media_type == "movie" else "show"
         return [r for e in data or [] if (r := _ref(e, t)) is not None]

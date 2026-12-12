@@ -53,6 +53,8 @@ class SettingsOut(BaseModel):
     share_watchlist: bool
     admins_full_access: bool
     share_taste: bool
+    autoplay_trailers: bool
+    play_themes: bool
     family_kids: list[str]
     recent_days: int
     onboarding: str
@@ -100,6 +102,8 @@ class SettingsOut(BaseModel):
             share_watchlist=s.share_watchlist,
             admins_full_access=bool(s.admins_full_access),
             share_taste=s.share_taste,
+            autoplay_trailers=s.autoplay_trailers,
+            play_themes=s.play_themes,
             family_kids=s.kids,
             recent_days=s.recent_days,
             onboarding=s.onboarding or "done",
@@ -134,13 +138,15 @@ class ArrCategory(BaseModel):
 
 class NightSearch(BaseModel):
     """Recherche nocturne des manquants (services/arr_night.py) : plage horaire locale HH:MM, nombre maximal de
-    recherches par nuit, jours avant de rechercher à nouveau un même titre."""
+    recherches par nuit, jours avant de rechercher à nouveau un même titre, délai avant d'accepter un reportage en
+    VOSTFR (arr_vost)."""
 
     enabled: bool = False
     start: Annotated[str, StringConstraints(pattern=r"^([01]\d|2[0-3]):[0-5]\d$")]
     end: Annotated[str, StringConstraints(pattern=r"^([01]\d|2[0-3]):[0-5]\d$")]
     max: int = Field(ge=1, le=500)
     days: int = Field(ge=1, le=90)
+    vost: int = Field(default=0, ge=0, le=2160)  # reportages : VOSTFR acceptée passé ce délai (heures), 0 = jamais
 
 
 class SettingsUpdate(BaseModel):
@@ -174,6 +180,8 @@ class SettingsUpdate(BaseModel):
     share_watchlist: bool | None = None
     admins_full_access: bool | None = None
     share_taste: bool | None = None
+    autoplay_trailers: bool | None = None
+    play_themes: bool | None = None
     family_kids: list[Literal["petits", "enfants", "ados"]] | None = Field(default=None, max_length=3)
     recent_days: int | None = Field(default=None, ge=0, le=365)
     onboarding: Literal["pending", "done"] | None = None

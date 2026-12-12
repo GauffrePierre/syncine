@@ -113,6 +113,8 @@ C'est le cœur de SynCiné : des suggestions construites à partir de **tous tes
 - Pour chaque titre, les plateformes où il est disponible dans ton pays : abonnement, location, achat. Tes abonnements passent en premier.
 - Bouton « Regarder sur… » qui ouvre directement la bonne page, et l'application sur téléphone quand c'est possible.
 - Notes du public (TMDB) et, avec un compte Plex relié, IMDb et Rotten Tomatoes ; bande-annonce, casting, collection.
+- **Extraits vidéo, comme sur Plex** : laisse la souris sur une affiche pour voir la bande-annonce (▶ sur téléphone et tablette). En haut d'une fiche, le **thème musical** d'une série de ta bibliothèque Plex joue à l'arrivée, puis la bande-annonce prend le relais au survol. Le son et la lecture automatique se règlent dans Profil → Préférences.
+- **Dans ta langue** : résumé et bande-annonce dans ta langue quand ils existent, un bouton **VO / VF** pour le résumé, et la bande-annonce en version originale à côté.
 
 **Suivre**
 - **Watchlist, titres vus, notes et coups de cœur** réunis depuis Trakt, Plex et Letterboxd, et synchronisés dans les deux sens (avec aperçu et garde-fous).
@@ -138,12 +140,15 @@ C'est le cœur de SynCiné : des suggestions construites à partir de **tous tes
 - **Annuler une demande** : un nouveau clic sur une demande en cours l'annule (un membre, la sienne tant qu'elle est en attente). Les téléchargements en cours sont arrêtés ; le titre est retiré de Radarr / Sonarr s'il n'a encore aucun fichier, sinon les fichiers sont gardés et rien d'autre n'est téléchargé.
 - **Choix de la source (recherche interactive)** : depuis la fiche, les sources trouvées par les indexeurs pour un film, une saison ou un épisode, à côté de ce qui est déjà téléchargé, avec celle que Radarr / Sonarr recommandent en tête. Tri par qualité, taille, âge ou seeders, filtre 1080p / 2160p ; les sources refusées restent visibles avec leur motif traduit et peuvent être forcées. Sans source choisie après un ajout : **Annuler la demande** ou **Laisser en recherche automatique**.
 - **Qualité et dossier** : changer la qualité ou la catégorie d'un titre, même juste après sa demande. Une autre catégorie déplace les fichiers déjà téléchargés ; une autre qualité relance le téléchargement, en remplaçant les fichiers si on le souhaite (toutes les saisons ou seulement certaines). Depuis le choix de la source, la liste se relance avec la nouvelle qualité et on choisit la version, qui remplace l'ancienne à l'import.
-- **Recherche nocturne des manquants** : Radarr et Sonarr ne cherchent un titre qu'à son ajout, puis seulement dans leur flux RSS ; une sortie parue avant la date prévue, ou un épisode manqué, n'est jamais revue. Chaque nuit, dans la plage choisie, SynCiné relance une à une les recherches des films et épisodes manquants, avec une pause entre deux, un maximum par nuit et un arrêt si un indexeur est coupé. Désactivée par défaut ; aperçu et journal dans Profil → Connexions.
+- **Recherche nocturne des manquants** : Radarr et Sonarr ne cherchent un titre qu'à son ajout, puis seulement dans leur flux RSS ; une sortie parue avant la date prévue, ou un épisode manqué, n'est jamais revue. Chaque nuit, dans la plage choisie, SynCiné relance une à une les recherches des films et épisodes manquants, avec une pause entre deux, un maximum par nuit et un arrêt si un indexeur est coupé. En option, un reportage sans version française passé un délai choisi (72 h par exemple) est pris en VOSTFR. Une saison publiée sous son titre français ou original, que Sonarr refuse (« Unknown Series »), est reprise par SynCiné avec les règles de Sonarr (profil, taille, formats). Désactivée par défaut ; aperçu et journal dans Profil → Connexions.
+- **Suivi en direct** : une fois la demande partie vers Radarr ou Sonarr, son avancement s'affiche dans la liste des demandes, sur la fiche et sur l'affiche : recherche, téléchargement (pourcentage et temps restant), import, puis **disponible** quand Plex a analysé le fichier. Une série est disponible dès son premier épisode (« 8/10 épisodes »). Les membres voient l'étape et le pourcentage ; l'administrateur voit aussi pourquoi un titre sorti n'est pas encore téléchargé (« 12 versions trouvées : 8 pas en français, 4 trop grosses »). L'onglet Demandes est trié par état : à valider, en téléchargement, à regarder, sans version convenable, pas encore sorti, terminé.
+- **Et les autres saisons ?** Après avoir téléchargé une saison en choisissant la source, SynCiné demande s'il faut télécharger le reste de la série automatiquement ou s'arrêter là pour l'instant.
 - **Téléchargements bloqués** : un téléchargement terminé que Radarr ou Sonarr n'arrivent pas à importer depuis plus de 24 h (mauvaise saison, faux fichier, import manuel demandé…) déclenche une notification pour l'administrateur, avec la raison donnée par Radarr / Sonarr. Vérifié toutes les heures, une seule alerte par téléchargement ; elle suit le réglage « Pannes de services ».
 
 **Partout**
 - Application installable (PWA) sur iPhone, iPad, Android et ordinateur, pensée pour chaque taille d'écran, thème clair ou sombre.
-- Un **assistant de premier démarrage** pour chaque nouveau compte, une **recherche dans les réglages**, et sur ordinateur un menu que tu ranges à ta guise.
+- Un **assistant de premier démarrage** pour chaque nouveau compte, en deux parcours : l'administrateur prépare le serveur (clé TMDB, bibliothèque, Trakt, comptes de la famille), le membre n'a rien à installer et découvre l'appli.
+- Une **recherche dans les réglages**, et sur ordinateur un menu que tu ranges à ta guise.
 - Interface en **français**, **anglais**, **italien**, **allemand** et **espagnol**, notifications comprises.
 - **Rapide** : le serveur prépare d'avance les pages les plus lourdes (Pour ce soir, suggestions) et garde les fiches TMDB sur disque, sans dépasser les limites de TMDB. Un retour arrière depuis une fiche te ramène au même endroit de la liste.
 
@@ -203,6 +208,15 @@ Prérequis : Docker avec le plugin Compose. L'image est publiée pour PC (amd64)
          - TZ=Europe/Paris
          - PUID=1000                # propriétaire des données : résultat de la commande « id »
          - PGID=1000
+       # Conseillé : conteneur en lecture seule et sans privilèges inutiles (à enlever si ton système ne l'accepte pas)
+       read_only: true
+       tmpfs:
+         - /tmp
+       security_opt:
+         - no-new-privileges:true
+       cap_drop:
+         - ALL
+       cap_add: [CHOWN, DAC_OVERRIDE, FOWNER, SETUID, SETGID]
    ```
 
 2. Lance-le :
@@ -217,7 +231,7 @@ Prérequis : Docker avec le plugin Compose. L'image est publiée pour PC (amd64)
    docker logs syncine 2>&1 | grep "code pour créer"
    ```
 
-Un assistant te guide ensuite (clé TMDB, pays, plateformes, cinémas, serveur multimédia…). Pour l'appli sur téléphone et l'accès hors de chez toi, passe ensuite en **HTTPS** (voir [Accès HTTPS](#accès-https-et-application-mobile)).
+Un assistant te guide ensuite (pays, clé TMDB, serveur multimédia, Trakt, plateformes, cinémas, comptes de la famille…). Pour l'appli sur téléphone et l'accès hors de chez toi, passe ensuite en **HTTPS** (voir [Accès HTTPS](#accès-https-et-application-mobile)).
 
 > 📦 **Guides par système** : [Unraid](docs/guides/fr/installation.md#unraid) · [TrueNAS](docs/guides/fr/installation.md#truenas) · [Proxmox](docs/guides/fr/installation.md#proxmox) · [OpenMediaVault](docs/guides/fr/installation.md#openmediavault) · [Docker Compose](docs/guides/fr/installation.md#docker-compose).
 
@@ -264,7 +278,7 @@ Si le port 3000 est déjà pris (Nginx Proxy Manager…), change `CINESYNC_PORT`
 
 > 📘 **Guides pas à pas** pour chaque situation : [version personnelle](docs/guides/fr/version-personnelle.md) · [serveur, administrateur](docs/guides/fr/serveur-admin.md) · [membre de la famille, avec ou sans Plex](docs/guides/fr/serveur-membre.md).
 
-En résumé, tout se règle dans **Profil**, dans cet ordre :
+L'assistant de premier démarrage passe par l'essentiel. En résumé, tout se règle ensuite dans **Profil**, dans cet ordre :
 
 1. **TMDB** : crée une clé gratuite sur [themoviedb.org](https://www.themoviedb.org/settings/api) (Paramètres → API). Sans elle, SynCiné affiche des données de démonstration.
 2. **Région et plateformes** : choisis ton pays et coche tes abonnements. Ce choix sert aux badges, aux filtres, au bouton « Regarder sur… » et aux notifications.
@@ -371,14 +385,18 @@ La base de données (`cinesync.db` dans le dossier des données) est migrée aut
 
 **Sauvegardes** : SynCiné sauvegarde sa base chaque jour dans `backups/` (dossier des données) et garde les 7 dernières. Dans **Profil → Admin → Sauvegardes**, tu peux changer ce nombre, désactiver la sauvegarde automatique, sauvegarder tout de suite ou télécharger une copie. Les jetons de tes services connectés y sont chiffrés avec la clé du serveur (`secret.key`, dans le dossier des données, jamais copiée dans une sauvegarde) : une sauvegarde seule ne donne pas accès à tes services. Garde quand même les copies en lieu sûr (historique, empreintes des mots de passe), idéalement aussi hors du serveur.
 
-**Restaurer** une sauvegarde :
+**Avant chaque mise à jour qui modifie la base**, SynCiné en fait aussi une copie au démarrage (« avant la mise à jour vers X.Y.Z ») ; les 3 dernières sont gardées à part.
+
+**Restaurer** une sauvegarde, par exemple après une mise à jour qui pose problème :
 
 ```bash
-docker compose stop
-gunzip -c data/backups/syncine-AAAAMMJJ-HHMMSS.db.gz > data/cinesync.db
-rm -f data/cinesync.db-wal data/cinesync.db-shm
-docker compose start
+docker exec syncine python -m app.cli backups                # liste des sauvegardes
+docker exec syncine python -m app.cli restore --pre-update   # la base d'avant la dernière mise à jour
+docker exec syncine python -m app.cli restore <nom>          # ou une sauvegarde précise
+docker restart syncine
 ```
+
+La restauration a lieu au redémarrage, après une copie de la base actuelle (« avant une restauration ») : on peut donc l'annuler de la même façon. Pour revenir aussi à l'ancienne version, remplace `latest` par son numéro dans l'image (`ghcr.io/gauffrepierre/syncine:1.7.0` par exemple). Sur Unraid, les commandes se tapent dans la **Console** du conteneur, sans `docker exec syncine`.
 
 Sur une autre installation (sans le fichier `secret.key` d'origine), la base restaurée démarre avec les services déconnectés : reconnecte-les dans **Profil → Connexions** et réactive la double authentification. Pour tout conserver d'un coup, copie le dossier des données entier.
 
@@ -411,7 +429,7 @@ Dans le fichier `.env` (voir [`.env.example`](.env.example)). Les clés des serv
   - chaque compte ne voit que ses propres données.
 - Les clés et jetons des services ne sont jamais renvoyés au navigateur. L'administrateur en voit seulement un aperçu masqué.
 - Radarr et Sonarr ne reçoivent que les demandes acceptées par l'administrateur. Leurs réglages, et le changement de qualité d'un titre, sont réservés à l'administrateur principal ; les membres ne les voient jamais.
-- Le conteneur tourne sans les droits root, et la base n'est lisible que par son propriétaire.
+- Le conteneur tourne sans les droits root, en lecture seule (seules les données sont modifiables), et la base n'est lisible que par son propriétaire.
 - La **version personnelle** n'a pas de connexion : ne l'expose jamais directement sur Internet.
 
 Pour signaler une faille, voir [SECURITY.md](SECURITY.md).

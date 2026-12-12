@@ -110,6 +110,19 @@ async def image(path: str = Query(max_length=300), width: int = Query(342, ge=50
         "Cache-Control": "private, max-age=604800", "Content-Security-Policy": "sandbox", "X-Content-Type-Options": "nosniff"})
 
 
+@router.get("/theme/{media_type}/{tmdb_id}")
+async def theme(media_type: Literal["movie", "tv"], tmdb_id: int, ctx: Ctx = Depends(get_ctx)):
+    """Thème musical d'un titre de la bibliothèque (joué sur la fiche, réglage « play_themes »)."""
+    if not ctx.plex:
+        raise NotConfigured("plex")
+    hit = (await ctx.plex.index()).get((media_type, tmdb_id))
+    if not hit or not hit.get("theme"):
+        raise HTTPException(404, "Pas de thème pour ce titre")
+    content, ctype = await ctx.plex.theme(hit["theme"])
+    return Response(content=content, media_type=ctype, headers={
+        "Cache-Control": "private, max-age=604800", "Content-Security-Policy": "sandbox", "X-Content-Type-Options": "nosniff"})
+
+
 # --- Connexion via le compte plex.tv ----------------------------------------------
 
 

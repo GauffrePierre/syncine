@@ -112,6 +112,9 @@ class UserSettings(Base):
     admins_full_access: Mapped[bool] = mapped_column(Boolean, default=True)
     # Goûts (coups de cœur, bonnes notes) utilisés par « La famille a aimé » et « À deux » des membres qui partagent aussi
     share_taste: Mapped[bool] = mapped_column(Boolean, default=False)
+    # Bandes-annonces qui se lancent seules (survol des tuiles, fond de la fiche) et thème musical Plex de la fiche
+    autoplay_trailers: Mapped[bool] = mapped_column(Boolean, default=True)
+    play_themes: Mapped[bool] = mapped_column(Boolean, default=True)
     # Enfants du foyer : tranches d'âge (petits 3-6 ans, enfants 7-10, ados 11-14), pour « Pour ce soir » avec les enfants
     family_kids: Mapped[str] = mapped_column(Text, default="[]")
     # Ordre des onglets du menu (version ordinateur) : liste JSON de clés, vide = ordre par défaut

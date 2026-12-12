@@ -14,11 +14,14 @@ from app.services.errors import ServiceError
 from app.services.http import http
 
 IMAGE_PATH = re.compile(r"/library/[A-Za-z0-9_/-]{1,200}")  # /library/metadata/123/thumb/456
+THEME_PATH = re.compile(r"/library/metadata/\d{1,12}/theme/\d{1,12}")  # thème musical d'une série (ou d'un film)
+THEME_MAX = 8 * 1024 * 1024
 IMAGE_TYPES = ("image/jpeg", "image/png", "image/webp", "image/gif")
 
 _index_lock = asyncio.Lock()
 LIBRARY_FRESH = 600  # secondes : au-delà, la bibliothèque est relue en arrière-plan
-LIBRARY_KEEP = 7200  # et resservie en attendant, jusqu'à 2 h
+LIBRARY_KEEP = 6 * 3600  # et resservie en attendant, jusqu'à 6 h (plus que l'intervalle de préparation des pages, 3 h)
+BIG_RESPONSE = 1024 * 1024  # au-delà, la réponse JSON est décodée hors de la boucle (ne bloque pas les autres requêtes)
 _reloading: set[tuple] = set()
 _tasks: set[asyncio.Task] = set()
 
@@ -44,6 +47,23 @@ def _image(path: str | None, width: int = 300) -> str | None:
     if not path:
         return None
     return f"/api/plex/image?path={quote(path, safe='')}&width={width}"
+
+
+def _plex_path(locations: list[str], path: str | None, root: str | None) -> str | None:
+    """Dossier `path` (vu par Radarr / Sonarr) tel que Plex le voit, s'il est dans l'un de ses dossiers."""
+    if not path:
+        return None
+    path = path.rstrip("/")
+    for loc in locations:
+        if path.startswith(loc.rstrip("/") + "/"):
+            return path  # mêmes chemins des deux côtés
+    root = (root or "").rstrip("/")
+    if root and path.startswith(root + "/"):
+        rel = path[len(root) + 1 :]
+        for loc in locations:
+            if loc.rstrip("/").rsplit("/", 1)[-1] == root.rsplit("/", 1)[-1]:
+                return f"{loc.rstrip('/')}/{rel}"
+    return None
 
 
 class PlexClient:
@@ -72,7 +92,8 @@ class PlexClient:
             raise ServiceError("plex", "Token Plex invalide", 401)
         if r.status_code >= 400:
             raise ServiceError("plex", f"Erreur Plex ({r.status_code})")
-        data = r.json().get("MediaContainer", {})
+        body = await asyncio.to_thread(r.json) if len(r.content) > BIG_RESPONSE else r.json()
+        data = body.get("MediaContainer", {})
         if ttl:
             cache.set(key, data, ttl)
         return data
@@ -90,10 +111,32 @@ class PlexClient:
     async def sections(self) -> list[dict]:
         data = await self._get("/library/sections", ttl=600)
         return [
-            {"id": d["key"], "title": d.get("title"), "type": "movie" if d.get("type") == "movie" else "tv"}
+            {"id": d["key"], "title": d.get("title"), "type": "movie" if d.get("type") == "movie" else "tv",
+             "locations": [loc["path"] for loc in d.get("Location") or [] if loc.get("path")]}
             for d in data.get("Directory", [])
             if d.get("type") in ("movie", "show")
         ]
+
+    async def scan(self, media_type: str, path: str | None = None, root: str | None = None) -> int:
+        """Demande à Plex d'analyser le dossier d'un titre que Radarr / Sonarr viennent d'importer (path : son dossier,
+        root : leur dossier racine). Les chemins de Radarr / Sonarr et de Plex diffèrent souvent (/movies et
+        /data/films) : le dossier est retrouvé par le nom du dossier racine ; sinon, toutes les sections du type sont
+        analysées (Plex ne relit que les dossiers modifiés). Renvoie le nombre de sections analysées."""
+        sections = [s for s in await self.sections() if s["type"] == media_type]
+        targets = [(s, p) for s in sections if (p := _plex_path(s["locations"], path, root))]
+        for s, p in targets or [(s, None) for s in sections]:
+            try:
+                r = await http().get(f"{self.url}/library/sections/{s['id']}/refresh", params={"path": p} if p else None,
+                                     headers={"X-Plex-Token": self.token}, timeout=15.0)
+            except httpx.HTTPError as e:
+                raise ServiceError("plex", f"Serveur Plex injoignable : {e.__class__.__name__}") from e
+            if r.status_code >= 400:
+                raise ServiceError("plex", f"Erreur Plex ({r.status_code})")
+        return len(targets or sections)
+
+    async def refresh_library(self) -> list[dict]:
+        """Bibliothèque relue tout de suite (un titre vient d'être ajouté)."""
+        return await self._load_library(("plex", "library", self.url, self._ns), force=True)
 
     def _normalize(self, m: dict, section: dict, machine_id: str | None) -> dict:
         added = m.get("addedAt")
@@ -124,11 +167,12 @@ class PlexClient:
             "section_id": section["id"],
             "plex_url": self.web_url(machine_id, m.get("ratingKey")),
             "in_plex": True,
+            "theme": m.get("theme") if THEME_PATH.fullmatch(m.get("theme") or "") else None,
             "providers": [],
         }
 
     async def library(self) -> list[dict]:
-        """Tous les films et séries, normalisés. Relus toutes les 10 min ; entre-temps, et jusqu'à 2 h, la liste
+        """Tous les films et séries, normalisés. Relus toutes les 10 min ; entre-temps, et jusqu'à 6 h, la liste
         gardée est servie aussitôt et relue en arrière-plan (la page n'attend pas Plex)."""
         key = ("plex", "library", self.url, self._ns)
         if (hit := cache.get(key)) is not MISS:
@@ -235,6 +279,20 @@ class PlexClient:
         if r.status_code >= 400 or ctype not in IMAGE_TYPES:  # rien d'autre qu'une image n'est relayé
             raise ServiceError("plex", "Image Plex indisponible", r.status_code if r.status_code >= 400 else 404)
         return r.content, ctype
+
+    async def theme(self, path: str) -> tuple[bytes, str]:
+        """Thème musical d'un titre (MP3 de Plex), relayé : le jeton Plex ne va jamais au navigateur."""
+        if not THEME_PATH.fullmatch(path or ""):
+            raise ServiceError("plex", "Chemin de thème invalide", 400)
+        try:
+            r = await http().get(self.url + path, headers={"X-Plex-Token": self.token}, timeout=20.0)
+        except httpx.HTTPError as e:
+            raise ServiceError("plex", "Thème Plex indisponible") from e
+        ctype = r.headers.get("content-type", "").split(";")[0].strip().lower()
+        if r.status_code >= 400 or not ctype.startswith("audio/") or len(r.content) > THEME_MAX:
+            raise ServiceError("plex", "Thème Plex indisponible", r.status_code if r.status_code >= 400 else 404)
+        # Plex annonce ses MP3 en « audio/mpeg3 » (non standard) : Firefox refuserait de les lire
+        return r.content, "audio/mpeg" if ctype in ("audio/mpeg3", "audio/x-mpeg-3", "audio/mp3") else ctype
 
     async def _action(self, path: str, **params) -> None:
         try:

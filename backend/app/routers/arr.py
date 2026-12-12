@@ -41,9 +41,10 @@ async def night_preview(kind: Literal["radarr", "sonarr"], ctx: Ctx = Depends(re
     if arr is None:
         raise NotConfigured(kind, "Enregistre d'abord l'adresse et la clé API")
     cfg = arr_night.config_of(ctx.settings, kind)
-    items = await arr_night.candidates(arr, cfg["days"])
+    items = await arr_night.candidates(arr, cfg["days"], cfg["vost"])
     return {"count": len(items), "max": cfg["max"],
-            "items": [{"label": i["label"], "missing": i.get("missing"), "last": i["last"], "since": i["since"]} for i in items[:cfg["max"]]]}
+            "items": [{"label": i["label"], "missing": i.get("missing"), "last": i["last"], "since": i["since"], "vost": i.get("vost", False)}
+                      for i in items[:cfg["max"]]]}
 
 
 class QualityChange(BaseModel):
@@ -80,6 +81,7 @@ class UndoIn(BaseModel):
 class GrabIn(BaseModel):
     guid: str = Field(min_length=1, max_length=2000)
     indexer_id: int = Field(ge=0)
+    episode: int | None = Field(None, gt=0)  # épisode Sonarr cherché seul (sinon : saison)
 
 
 def _arr(ctx: Ctx, media_type: str) -> ArrClient:
@@ -210,6 +212,18 @@ async def undo_add(media_type: Literal["movie", "tv"], tmdb_id: int, body: UndoI
     return {"ok": True, "arr": state}
 
 
+class RestIn(BaseModel):
+    season: int = Field(ge=0, le=500)  # saison dont la source vient d'être choisie
+    download: bool  # le reste automatiquement, ou s'arrêter à cette saison pour le moment
+
+
+@router.post("/title/tv/{tmdb_id}/rest")
+async def series_rest(tmdb_id: int, body: RestIn, ctx: Ctx = Depends(require_server_admin)):
+    """La suite d'une série après une source choisie à la main : télécharger le reste, ou s'arrêter là."""
+    await _arr(ctx, "tv").follow_rest(await _tvdb(ctx, tmdb_id), body.season, body.download)
+    return {"ok": True}
+
+
 @router.get("/title/tv/{tmdb_id}/episodes")
 async def episodes(tmdb_id: int, season: int = Query(ge=0, le=500), ctx: Ctx = Depends(require_server_admin)):
     """Épisodes d'une saison dans Sonarr (pour chercher les sources d'un seul épisode)."""
@@ -239,5 +253,6 @@ async def files(media_type: Literal["movie", "tv"], tmdb_id: int, season: int | 
 @router.post("/title/{media_type}/{tmdb_id}/grab")
 async def grab(media_type: Literal["movie", "tv"], tmdb_id: int, body: GrabIn, ctx: Ctx = Depends(require_server_admin)):
     """Télécharge la source choisie dans la recherche interactive."""
-    await _arr(ctx, media_type).grab(body.guid, body.indexer_id)
+    external = tmdb_id if media_type == "movie" else await _tvdb(ctx, tmdb_id)
+    await _arr(ctx, media_type).grab(body.guid, body.indexer_id, external, body.episode)
     return {"ok": True}

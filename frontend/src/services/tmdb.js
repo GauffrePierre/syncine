@@ -4,6 +4,8 @@ export const tmdb = {
   trending: (mediaType = 'all', page = 1) => api.get(`/tmdb/trending${qs({ media_type: mediaType, page })}`),
   upcoming: (mediaType = 'all', page = 1, kind = 'all') => api.get(`/tmdb/upcoming${qs({ media_type: mediaType, page, kind })}`),
   detail: (mediaType, id) => api.get(`/tmdb/${mediaType}/${id}`),
+  // Bande-annonce seule ({ key } ou { key: null }) : extrait au survol d'une tuile
+  trailer: (mediaType, id) => api.get(`/tmdb/${mediaType}/${id}/trailer`),
   providers: (mediaType, id) => api.get(`/tmdb/${mediaType}/${id}/providers`),
   collection: (id) => api.get(`/tmdb/collection/${id}`),
   genres: () => api.get('/tmdb/genres'),

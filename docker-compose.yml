@@ -15,3 +15,14 @@ services:
     env_file: .env
     environment:
       - TZ=${TZ:-Europe/Paris}
+    # Durcissement : seuls /app/data et /tmp (en mémoire) sont modifiables, le code ne peut pas être changé.
+    # Le démarrage garde juste les droits pour donner /app/data à PUID:PGID puis quitter root (entrypoint.sh) ;
+    # le serveur tourne ensuite sans aucun privilège et ne peut pas en regagner.
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER, SETUID, SETGID]

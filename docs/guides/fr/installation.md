@@ -49,6 +49,15 @@ services:
       - TZ=Europe/Paris
       - PUID=1000      # résultat de la commande « id » : uid
       - PGID=1000      # gid
+    # Facultatif, conseillé : conteneur en lecture seule et sans privilèges inutiles
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER, SETUID, SETGID]
 ```
 
 ```bash
@@ -56,6 +65,8 @@ docker compose up -d
 ```
 
 SynCiné est sur `http://<adresse-de-la-machine>:3000`. Passe au [premier démarrage](#premier-démarrage).
+
+> Les dernières lignes durcissent le conteneur : seuls `/app/data` et `/tmp` (en mémoire) sont modifiables, et une fois le dossier de données remis à `PUID:PGID`, SynCiné tourne sans aucun privilège. Si une faille était un jour exploitée, l'attaquant ne pourrait ni modifier SynCiné ni gagner des droits. Tu peux les enlever si ton système ne les accepte pas.
 
 > Docker contourne les règles de pare-feu `ufw` / `firewalld` pour les ports publiés. Pour n'ouvrir SynCiné qu'à un proxy HTTPS installé sur la même machine, publie le port sur `127.0.0.1:3000:8000`.
 
@@ -74,6 +85,12 @@ SynCiné est sur `http://<adresse-de-la-machine>:3000`. Passe au [premier démar
 3. Vérifie le port (3000 par défaut), le dossier de données (`/mnt/user/appdata/syncine`) et la version (`server` ou `personal`), puis **Apply**.
 
 PUID/PGID valent 99/100 (`nobody:users`), l'usage sur Unraid. Pour le code d'installation : icône du conteneur → **Logs**.
+
+Le modèle lance le conteneur en lecture seule et sans privilèges inutiles (champ **Extra Parameters**, en mode avancé). Une installation faite avant ce réglage garde ses anciens paramètres : pour en profiter, remplace le contenu de **Extra Parameters** par :
+
+```
+--restart unless-stopped --read-only --tmpfs /tmp --security-opt no-new-privileges:true --cap-drop ALL --cap-add CHOWN --cap-add DAC_OVERRIDE --cap-add FOWNER --cap-add SETUID --cap-add SETGID
+```
 
 Une installation avec Docker Compose (sans plugin) est décrite dans le [README](../../../README.md#sur-unraid).
 
@@ -194,7 +211,7 @@ OpenMediaVault 7 ou 8, avec le plugin **compose** d'omv-extras.
 - **Version serveur** : le premier écran crée le **compte administrateur** et demande un **code d'installation**, écrit dans les journaux du conteneur (`docker logs syncine 2>&1 | grep "code pour créer"`, ou la vue *Logs* de ton système).
 - **Version personnelle** : l'application s'ouvre directement. Protège-la par un mot de passe si elle est accessible hors de chez toi.
 
-Un assistant te guide ensuite : langue, pays, clé TMDB, plateformes, cinémas, serveur multimédia (Plex, Jellyfin, Emby), notifications. La suite est dans les guides [administrateur](serveur-admin.md) et [version personnelle](version-personnelle.md).
+Un assistant te guide ensuite : langue, pays, clé TMDB, serveur multimédia (Plex, Jellyfin, Emby), Trakt, plateformes, cinémas, comptes de la famille, notifications. La suite est dans les guides [administrateur](serveur-admin.md) et [version personnelle](version-personnelle.md).
 
 ## HTTPS
 

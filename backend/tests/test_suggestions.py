@@ -1,7 +1,7 @@
 """Moteur de suggestions : références de toutes les sources, variété, disponibilité et part de découverte."""
 
 import asyncio
-from datetime import timedelta
+from datetime import date, timedelta
 from types import SimpleNamespace
 
 from app.models import MediaState, SuggestionShown, SwipeHistory, User, WatchEvent
@@ -176,7 +176,8 @@ def test_recent_releases_join_the_candidates_within_a_cap(db, monkeypatch):
     assert len([i for i in releases if i["media_type"] == "tv"]) == sg.PER_SEED
     assert {i["title"] for i in out} >= {"Pour moi A", "Pour moi B", "Pour moi C"}  # les suggestions personnelles restent
     window = next(kw for mt, kw in asked if mt == "movie" and kw.get("sort_by") == "vote_count.desc")
-    assert window["primary_release_date.lte"] == utcnow().date().isoformat() and window["primary_release_date.gte"] < window["primary_release_date.lte"]
+    # Date locale, comme le code (date.today()) : entre minuit et 1 h à Paris, la date UTC est encore la veille
+    assert window["primary_release_date.lte"] == date.today().isoformat() and window["primary_release_date.gte"] < window["primary_release_date.lte"]
 
 
 def test_references_cover_more_than_the_strongest_titles(db):

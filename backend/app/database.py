@@ -2,6 +2,7 @@ from collections.abc import Iterator
 
 import logging
 import secrets
+import sqlite3
 
 from sqlalchemy import Integer, create_engine, event, inspect, text
 from sqlalchemy.orm import DeclarativeBase, Mapped, Session, mapped_column, sessionmaker, with_loader_criteria
@@ -85,6 +86,17 @@ def get_db() -> Iterator[Session]:
         db.close()
 
 
+def _missing_columns(insp) -> Iterator[tuple]:
+    """(table, colonne) des modèles absentes d'une table existante."""
+    for table in Base.metadata.sorted_tables:
+        if not insp.has_table(table.name):
+            continue
+        existing = {c["name"] for c in insp.get_columns(table.name)}
+        for col in table.columns:
+            if col.name not in existing:
+                yield table, col
+
+
 def _add_missing_columns() -> None:
     """Migration légère : ajoute les colonnes apparues dans les modèles depuis la création de la base.
 
@@ -93,19 +105,13 @@ def _add_missing_columns() -> None:
     """
     insp = inspect(engine)
     with engine.begin() as conn:
-        for table in Base.metadata.sorted_tables:
-            if not insp.has_table(table.name):
-                continue
-            existing = {c["name"] for c in insp.get_columns(table.name)}
-            for col in table.columns:
-                if col.name in existing:
-                    continue
-                ddl = f'ALTER TABLE {table.name} ADD COLUMN "{col.name}" {col.type.compile(dialect=engine.dialect)}'
-                if col.default is not None and getattr(col.default, "is_scalar", False):
-                    v = col.default.arg
-                    literal = str(int(v)) if isinstance(v, bool) else ("'" + v.replace("'", "''") + "'" if isinstance(v, str) else str(v))
-                    ddl += f" DEFAULT {literal}"
-                conn.execute(text(ddl))
+        for table, col in list(_missing_columns(insp)):
+            ddl = f'ALTER TABLE {table.name} ADD COLUMN "{col.name}" {col.type.compile(dialect=engine.dialect)}'
+            if col.default is not None and getattr(col.default, "is_scalar", False):
+                v = col.default.arg
+                literal = str(int(v)) if isinstance(v, bool) else ("'" + v.replace("'", "''") + "'" if isinstance(v, str) else str(v))
+                ddl += f" DEFAULT {literal}"
+            conn.execute(text(ddl))
 
 
 def _encrypt_secrets() -> None:
@@ -130,14 +136,18 @@ def _encrypt_secrets() -> None:
 _REBUILD_FOR_USERS = ("media_state", "swipe_history", "watch_events")
 
 
+def _needs_rebuild(insp, name: str) -> bool:
+    if not insp.has_table(name):
+        return False
+    uniques = insp.get_unique_constraints(name)
+    return bool(uniques) and not all("user_id" in u["column_names"] for u in uniques)
+
+
 def _rebuild_for_users() -> None:
     """À lancer après _add_missing_columns() : l'ancienne table a alors toutes les colonnes (dont user_id = 1)."""
     insp = inspect(engine)
     for name in _REBUILD_FOR_USERS:
-        if not insp.has_table(name):
-            continue
-        uniques = insp.get_unique_constraints(name)
-        if not uniques or all("user_id" in u["column_names"] for u in uniques):
+        if not _needs_rebuild(insp, name):
             continue
         old_cols = [c["name"] for c in insp.get_columns(name)]
         table = Base.metadata.tables[name]
@@ -159,6 +169,65 @@ def _rebuild_for_users() -> None:
         log.info("Migration multi-comptes : table %s reconstruite", name)
 
 
+# --- Sauvegarde avant une mise à jour -------------------------------------------------------------
+# La version qui a migré la base en dernier est gardée dans la base elle-même (PRAGMA user_version, entier
+# majeur*10000 + mineur*100 + correctif) : une base restaurée garde la sienne.
+
+
+def _version_number(version: str) -> int:
+    try:
+        major, minor, patch = (int(x) for x in (version.split(".") + ["0", "0"])[:3])
+    except ValueError:
+        return 0
+    return major * 10000 + minor * 100 + patch
+
+
+def _schema_pending(insp) -> bool:
+    """La structure de la base doit-elle changer (table ou colonne nouvelle, table à reconstruire) ?"""
+    if any(not insp.has_table(t.name) for t in Base.metadata.sorted_tables):
+        return True
+    return next(_missing_columns(insp), None) is not None or any(_needs_rebuild(insp, n) for n in _REBUILD_FOR_USERS)
+
+
+def _migration_marker():
+    return config.data_dir / ".migration"
+
+
+def _backup_before_update(insp) -> str | None:
+    """Copie de la base avant que cette version ne la modifie (autre version, ou structure à changer). Rien pour une
+    nouvelle installation, ni si une migration précédente n'a pas abouti (démarrages en boucle) : la copie faite avant
+    elle est la bonne, pas une base à moitié migrée. Une copie impossible n'empêche pas le démarrage."""
+    from app import __version__
+    from app.services import backup
+
+    if not insp.get_table_names():
+        return None
+    with engine.connect() as conn:
+        stored = conn.exec_driver_sql("PRAGMA user_version").scalar() or 0
+    if stored == _version_number(__version__) and not _schema_pending(insp):
+        return None
+    marker = _migration_marker()
+    if marker.exists():
+        log.warning("Migration précédente inachevée : la sauvegarde faite avant elle est gardée (%s)", marker.read_text().strip())
+        return None
+    try:
+        name = backup.before_update(__version__)["name"]
+    except (OSError, sqlite3.Error) as e:
+        log.error("Sauvegarde avant la mise à jour impossible : %s", e)
+        return None
+    marker.write_text(name)
+    log.warning("Mise à jour de la base : copie %s faite avant (retour en arrière : python -m app.cli restore --pre-update)", name)
+    return name
+
+
+def _update_done() -> None:
+    from app import __version__
+
+    with engine.begin() as conn:
+        conn.exec_driver_sql(f"PRAGMA user_version = {_version_number(__version__)}")
+    _migration_marker().unlink(missing_ok=True)
+
+
 # Code d'installation (création du compte administrateur), affiché dans les journaux du conteneur
 setup_code: str | None = None
 
@@ -168,8 +237,14 @@ def init_db() -> None:
     from app import models  # noqa: F401  (enregistre les modèles)
     from app.models import User, UserSettings
 
+    from app.services import backup
+
     global setup_code
+    if backup.apply_pending_restore():  # restauration demandée (python -m app.cli restore), avant toute connexion
+        engine.dispose()
+        _migration_marker().unlink(missing_ok=True)
     insp = inspect(engine)
+    _backup_before_update(insp)
     legacy_events = insp.has_table("watch_events") and "user_id" not in {c["name"] for c in insp.get_columns("watch_events")}
     Base.metadata.create_all(engine)
     _add_missing_columns()
@@ -197,6 +272,7 @@ def init_db() -> None:
         for u in db.query(User).filter(User.must_change_password.is_(True), User.temp_password_until.is_(None), User.password_hash != ""):
             u.temp_password_until = temp_password_deadline()
         db.commit()
+        _update_done()
         if setup_required(db):
             setup_code = "-".join(secrets.token_hex(2).upper() for _ in range(3))
             log.warning("Installation de SynCiné : code pour créer le compte administrateur -> %s", setup_code)

@@ -77,6 +77,8 @@ export default function BackupsPanel() {
                 <p className="truncate font-mono text-xs">{b.name}</p>
                 <p className="text-xs text-text3">
                   {relativeTime(b.created_at)} · {size(b.size)}
+                  {b.kind === 'pre-update' && ` · ${t('avant la mise à jour vers {version}', { version: b.version })}`}
+                  {b.kind === 'pre-restore' && ` · ${t('avant une restauration')}`}
                 </p>
               </div>
               <a href={admin.backupUrl(b.name)} download className="rounded-lg p-2 text-text2 hover:bg-bg3 hover:text-text" aria-label={t('Télécharger')} title={t('Télécharger')}>
@@ -96,7 +98,7 @@ export default function BackupsPanel() {
       )}
 
       <p className="text-xs text-text3">
-        {t('Une sauvegarde contient les jetons des services et les mots de passe chiffrés : garde les copies téléchargées en lieu sûr. Pour restaurer, suis le guide de restauration (wiki, « Comptes et sécurité »).')}
+        {t("Une sauvegarde contient les jetons des services et les mots de passe chiffrés : garde les copies téléchargées en lieu sûr. Pour restaurer, lance python -m app.cli restore suivi du nom dans le conteneur, puis redémarre-le (guide d'administration, « Sauvegardes »).")}
       </p>
     </div>
   )

@@ -25,5 +25,8 @@ export const arr = {
   // Après un ajout pour choisir la source, si aucune ne l'a été : recherche automatique, ou ajout annulé
   search: (mediaType, id) => api.post(`/arr/title/${mediaType}/${id}/search`),
   undo: (mediaType, id, body) => api.post(`/arr/title/${mediaType}/${id}/undo`, body),
-  grab: (mediaType, id, release) => api.post(`/arr/title/${mediaType}/${id}/grab`, { guid: release.guid, indexer_id: release.indexer_id }),
+  // Série : après une source choisie pour une saison, télécharger le reste (download) ou s'arrêter là pour le moment
+  rest: (id, season, download) => api.post(`/arr/title/tv/${id}/rest`, { season, download }),
+  grab: (mediaType, id, release, episode) =>
+    api.post(`/arr/title/${mediaType}/${id}/grab`, { guid: release.guid, indexer_id: release.indexer_id, episode: episode || null }),
 }

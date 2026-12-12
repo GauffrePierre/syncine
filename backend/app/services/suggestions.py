@@ -35,14 +35,14 @@ def swipe_keys(ctx: Ctx, actions: tuple[str, ...] | None = None) -> set[tuple[st
 
 
 async def excluded_keys(ctx: Ctx) -> set[tuple[str, int]]:
-    """Titres à ne jamais proposer : déjà swipés, déjà vus ou déjà en watchlist (tous services)."""
+    """Titres à ne jamais proposer : déjà swipés, déjà vus ou déjà en watchlist (tous services). Les titres vus sur
+    Trakt sont dans la base locale (synchronisation toutes les 30 min, voir library_sync.pull) : pas d'appel à Trakt
+    ici, sa liste des vus est paginée et la page attendait plusieurs allers-retours."""
     keys = swipe_keys(ctx)
     keys |= {(mt, tid) for mt, tid in ctx.db.execute(select(SuggestionFeedback.media_type, SuggestionFeedback.tmdb_id)).all()}
     for r in ctx.db.execute(select(MediaState)).scalars():
         if r.in_watchlist or r.watched or r.disliked:
             keys.add((r.media_type, r.tmdb_id))
-    if ctx.trakt:
-        keys |= await _safe(ctx.trakt.watched_keys(), set())
     return keys
 
 
@@ -433,9 +433,8 @@ async def suggestions(ctx: Ctx, media_type: str = "all", limit: int = 20, with_e
 
     # 2. Recommandations personnalisées Trakt
     if ctx.trakt:
-        trakt_refs = []
-        for mt in media_types:
-            trakt_refs += await _safe(ctx.trakt.recommendations(mt, 15), [])
+        lists = await asyncio.gather(*(_safe(ctx.trakt.recommendations(mt, 15), []) for mt in media_types))
+        trakt_refs = [r for refs in lists for r in refs]
         trakt_refs = [r for r in trakt_refs if (r["media_type"], r["tmdb_id"]) not in excluded][:12]
         for item in await refs_to_items(ctx, trakt_refs):
             add(item, 1.2, "Recommandé par Trakt", "trakt")

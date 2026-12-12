@@ -88,6 +88,24 @@ def test_profile_tabs_search_backup_and_language(admin_page, server):
     assert page.errors == []
 
 
+def test_admin_setup_assistant_prepares_the_server(admin_page):
+    """Parcours administrateur : bibliothèque, comptes de la famille, puis l'état du serveur."""
+    page = admin_page
+    page.goto("/welcome")
+    expect(page.get_by_text(re.compile(r"Étape 1 sur \d"))).to_be_visible()
+    headings = []
+    while page.get_by_role("button", name="Suivant").count():
+        headings.append(page.get_by_role("heading", level=1).inner_text())
+        page.get_by_role("button", name="Suivant").click()
+    for title in ("Ta bibliothèque", "Ta famille"):
+        assert title in headings
+    assert "Déjà prêt pour toi" not in headings
+    expect(page.get_by_text("Ton serveur")).to_be_visible()
+    page.get_by_role("button", name="Découvrir").click()
+    expect(page).to_have_url(re.compile(r"/$"))
+    assert page.errors == []
+
+
 def test_member_signs_in_and_has_no_admin_access(admin_page, browser, server):
     temp, final = "temp-pass-4567", "member-pass-8910"
     r = admin_page.request.post("/api/admin/users", data={"username": "alice", "password": temp, "display_name": "Alice"},
@@ -105,6 +123,10 @@ def test_member_signs_in_and_has_no_admin_access(admin_page, browser, server):
     page.locator("input[autocomplete=new-password]").nth(0).fill(final)
     page.locator("input[autocomplete=new-password]").nth(1).fill(final)
     page.get_by_role("button", name="Continuer").click()
+    # Parcours membre : rien à installer, les services du serveur sont déjà prêts
+    expect(page.get_by_text("Étape 1 sur 7")).to_be_visible()
+    page.get_by_role("button", name="Suivant").click()
+    expect(page.get_by_role("heading", name="Déjà prêt pour toi")).to_be_visible()
     page.get_by_role("button", name="Passer l’assistant").click()
     page.goto("/profile")
     tabs = page.get_by_role("tablist").first
@@ -318,7 +340,7 @@ def test_admin_picks_a_source_and_moves_a_title_to_another_folder(admin_page, se
         dialog.get_by_role("button", name="Télécharger").first.click()
         dialog.get_by_role("button", name="Confirmer").click()
         expect(dialog.get_by_text("Envoyé")).to_be_visible()
-        assert _RadarrWithMovie.received == [{"guid": "g-bluray", "indexerId": 1}]
+        assert _RadarrWithMovie.received == [{"guid": "g-bluray", "indexerId": 1, "movieId": 9}]
         # Passer en 4k depuis cette fenêtre : fichier gardé, rien de lancé, sources cherchées de nouveau
         dialog.get_by_role("button", name=re.compile("^Qualité et dossier")).click()
         dialog.locator("select").nth(1).select_option("5")
@@ -334,7 +356,7 @@ def test_admin_picks_a_source_and_moves_a_title_to_another_folder(admin_page, se
         expect(dialog.get_by_text("Recommandée par Radarr")).to_be_visible()
         [(url, body)] = _RadarrWithMovie.puts
         assert url == "/api/v3/movie/9" and body["qualityProfileId"] == 5
-        assert _RadarrWithMovie.received == [{"guid": "g-bluray", "indexerId": 1}]  # ni recherche automatique ni suppression
+        assert _RadarrWithMovie.received == [{"guid": "g-bluray", "indexerId": 1, "movieId": 9}]  # ni recherche automatique ni suppression
         _RadarrWithMovie.puts.clear()
         # « Remplacer » coché : le volet propose la recherche selon les critères, chaque source « Supprimer et retélécharger »
         dialog.get_by_role("button", name=re.compile("^Qualité et dossier")).click()
@@ -346,7 +368,7 @@ def test_admin_picks_a_source_and_moves_a_title_to_another_folder(admin_page, se
         row.get_by_role("button", name="Supprimer et retélécharger", exact=True).click()
         row.get_by_role("button", name="Confirmer").click()
         expect(page.get_by_text("Anciens fichiers supprimés : Radarr télécharge la source choisie")).to_be_visible()
-        assert _RadarrWithMovie.received[-1] == {"guid": "g-web", "indexerId": 1}  # la source d'abord
+        assert _RadarrWithMovie.received[-1] == {"guid": "g-web", "indexerId": 1, "movieId": 9}  # la source d'abord
         [(url, body)] = _RadarrWithMovie.puts
         assert url == "/api/v3/movie/9" and body["qualityProfileId"] == 5
         assert _RadarrWithMovie.deletes == ["/api/v3/moviefile/77"]
@@ -503,10 +525,11 @@ def test_night_search_settings_and_preview(admin_page, server):
         box = page.locator("div.rounded-xl", has=page.get_by_text("Recherche nocturne des films manquants")).last
         box.get_by_label("Recherche nocturne des films manquants").check()
         box.get_by_label("Au plus, par nuit").fill("12")
+        box.get_by_label("Reportages : VOSTFR acceptée après (heures, 0 = jamais)").fill("72")
         box.get_by_role("button", name="Enregistrer").click()
         expect(page.get_by_text("Recherche nocturne enregistrée")).to_be_visible()
         saved = page.request.get("/api/settings").json()["radarr_night"]
-        assert saved == {"enabled": True, "start": "00:00", "end": "00:55", "max": 12, "days": 7}
+        assert saved == {"enabled": True, "start": "00:00", "end": "00:55", "max": 12, "days": 7, "vost": 72}
         box.get_by_role("button", name="Aperçu de la prochaine nuit").click()
         expect(box.get_by_text("1 film à chercher ; au plus 12 par nuit :")).to_be_visible()
         expect(box.get_by_text(re.compile(r"Oppenheimer \(2023\) · jamais cherché"))).to_be_visible()

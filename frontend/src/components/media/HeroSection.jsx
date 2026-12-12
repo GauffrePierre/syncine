@@ -1,11 +1,17 @@
+import { useState } from 'react'
 import { Link } from 'react-router'
+import { useQuery } from '@tanstack/react-query'
 import { Eye, Heart, Info, Star, X } from 'lucide-react'
 import Button from '../ui/Button'
 import PlatformBadge, { PlexBadge } from '../ui/PlatformBadge'
 import Skeleton from '../ui/Skeleton'
 import WatchlistButton from '../ui/WatchlistButton'
-import { useDislike, useItemState, useLike, useMarkWatched, useUnlike, useUnwatch } from '../../hooks/useMedia'
+import HeroTrailer from './detail/HeroTrailer'
+import { useDislike, useItemState, useLike, useMarkWatched, useSettings, useUnlike, useUnwatch } from '../../hooks/useMedia'
+import { tmdb } from '../../services/tmdb'
 import { detailPath, mediaLabel } from '../../lib/format'
+import { canAutoplay } from '../../lib/trailer'
+import { tmdbSrcSet } from '../../lib/images'
 import { useT } from '../../i18n'
 
 // Vu, J'aime, Pas intéressé : mêmes actions que sur les affiches
@@ -59,8 +65,18 @@ function Opinion({ item }) {
 }
 
 // Contenu mis en avant, pleine largeur : backdrop + dégradé + actions
-export default function HeroSection({ item, loading, label, children }) {
+export default function HeroSection({ item, loading, label, trailer = false, children }) {
   const t = useT()
+  // Carrousel survolé (ordinateur) : la bande-annonce du titre passe en fond, comme en haut des fiches
+  const { data: settings } = useSettings()
+  const playable = trailer && !!item?.id && settings?.autoplay_trailers !== false && canAutoplay({ hoverOnly: true })
+  const { data: clip } = useQuery({
+    queryKey: ['trailer', item?.media_type, item?.id],
+    queryFn: () => tmdb.trailer(item.media_type, item.id),
+    enabled: playable,
+    staleTime: Infinity,
+  })
+  const [videoOn, setVideoOn] = useState(false)
 
   if (loading) return <Skeleton className="-mx-4 -mt-4 mb-8 h-[62vh] max-h-[560px] rounded-none md:-mx-8 md:-mt-6" />
   if (!item) return null
@@ -68,12 +84,26 @@ export default function HeroSection({ item, loading, label, children }) {
   const hue = [...item.title].reduce((a, c) => a + c.charCodeAt(0), 0) % 360
   return (
     <section className="relative -mx-4 -mt-4 mb-8 h-[62vh] max-h-[560px] min-h-[380px] overflow-hidden md:-mx-8 md:-mt-6">
-      {item.backdrop ? (
-        <img src={item.backdrop} alt="" className="fade-bottom absolute inset-0 h-full w-full object-cover" />
+      {item.backdrop || item.poster_art ? (
+        // Ordinateur : fond paysage sans texte, à la taille de l'écran. Téléphone (cadre plus haut que large) : affiche
+        // sans texte si TMDB en a une, sinon le fond, recadré un peu au-dessus du centre (là où sont les visages)
+        <picture>
+          {item.poster_art && <source media="(max-width: 639px)" srcSet={tmdbSrcSet(item.poster_art, { poster: true })} sizes="100vw" />}
+          <img
+            src={item.backdrop || item.poster_art}
+            srcSet={tmdbSrcSet(item.backdrop || item.poster_art, { poster: !item.backdrop })}
+            sizes="100vw"
+            alt=""
+            className={`fade-bottom absolute inset-0 h-full w-full object-cover object-[50%_30%] transition-opacity duration-1000 ${playable && videoOn ? 'opacity-0' : ''}`}
+          />
+        </picture>
       ) : (
         <div className="absolute inset-0" style={{ background: `linear-gradient(135deg, hsl(${hue} 50% 28%), hsl(${(hue + 60) % 360} 55% 12%))` }} />
       )}
-      <div className="fade-left absolute inset-0" />
+      {playable && clip?.key && (
+        <HeroTrailer d={{ ...item, trailer: { key: clip.key }, plex: null }} settings={settings} onVisible={setVideoOn} delay={700} hoverOnly />
+      )}
+      <div className="fade-left pointer-events-none absolute inset-0" />
 
       <div className="text-halo absolute inset-x-0 bottom-0 p-4 pb-6 md:p-8 md:pb-10">
         <div className="max-w-xl md:pr-28 lg:pr-0 xl:max-w-2xl">

@@ -1,11 +1,13 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useNavigate, useParams } from 'react-router'
 import { Check, ChevronLeft, Clapperboard, Clock, Download, ExternalLink, Heart, Loader2, Play, Star, X } from 'lucide-react'
-import { requestStatus } from '../services/requests'
+import { progressDetail, requestStatus } from '../services/requests'
+import { tmdbSrcSet } from '../lib/images'
 import Poster from '../components/media/Poster'
 import MediaRow from '../components/media/MediaRow'
 import Availability from '../components/media/detail/Availability'
-import Trailer from '../components/media/detail/Trailer'
+import Trailer, { versionLabel } from '../components/media/detail/Trailer'
+import HeroTrailer from '../components/media/detail/HeroTrailer'
 import FileQuality from '../components/media/detail/FileQuality'
 import SeriesTracker from '../components/media/detail/SeriesTracker'
 import { Cast, Crew } from '../components/media/detail/People'
@@ -25,6 +27,7 @@ import {
   useMarkWatched,
   useMediaDetail,
   useRate,
+  useRequestProgress,
   useSettings,
   useSeenFilter,
 } from '../hooks/useMedia'
@@ -57,6 +60,11 @@ function RequestButton({ d }) {
   const { cancel, busy: cancelling } = useCancelRequest()
   const seerrState = d.seerr?.configured && ['pending', 'processing', 'partially_available', 'available'].includes(d.seerr.status) ? d.seerr : null
   const req = d.request
+  // Avancement en direct (Radarr / Sonarr) : la requête légère des affiches, plus récente que la fiche
+  const live = useRequestProgress()[`${d.media_type}:${d.id}`]
+  const st = requestStatus(req, live)
+  const detail = progressDetail(live || req?.progress, t)
+  const stLabel = t(st.label, st.params) + (detail ? ` · ${detail}` : '')
   if (req?.id && (isAdmin || req.status === 'pending')) {
     const href = safeUrl(req.seerr_url)
     return (
@@ -70,7 +78,7 @@ function RequestButton({ d }) {
           {/* Les deux libellés occupent la même case : la pastille garde sa largeur au survol */}
           <span className="grid">
             <span className="col-start-1 row-start-1 inline-flex items-center gap-1 group-hover/req:invisible">
-              {cancelling ? <Loader2 className="h-3 w-3 animate-spin" /> : <Clock className="h-3 w-3" />} {t(requestStatus(req).label)}
+              {cancelling ? <Loader2 className="h-3 w-3 animate-spin" /> : <Clock className="h-3 w-3" />} {stLabel}
             </span>
             <span className="invisible col-start-1 row-start-1 inline-flex items-center justify-center gap-1 group-hover/req:visible">
               <X className="h-3 w-3" /> {t('Annuler')}
@@ -86,7 +94,7 @@ function RequestButton({ d }) {
     )
   }
   if (seerrState || req) {
-    const label = t(seerrState ? seerrState.label : requestStatus(req).label)
+    const label = seerrState ? t(seerrState.label) : stLabel
     const href = safeUrl(seerrState?.url || req?.seerr_url)
     const chip = (
       <span className="ml-1 inline-flex items-center gap-1 rounded-lg bg-seerr/15 px-2 py-1 text-[11px] font-medium text-seerr">
@@ -167,6 +175,16 @@ export default function MediaDetail({ mediaType }) {
   const hideSeen = useSeenFilter()
   const { data: settings } = useSettings()
   const [rateOpen, setRateOpen] = useState(false)
+  const [videoOn, setVideoOn] = useState(false) // extrait visible en haut de la fiche : l’image s’efface
+  // Bande-annonce lancée par la souris sur le haut de la fiche : elle continue ensuite (on peut lire la suite), jusqu'à
+  // sa fin ou au bouton d'arrêt
+  const [startTrailer, setStartTrailer] = useState(false)
+  const [originalText, setOriginalText] = useState(false) // synopsis en VO
+  useEffect(() => {
+    // Autre titre (fiche ouverte depuis une autre) : rien n'est lancé, synopsis dans ta langue
+    setStartTrailer(false)
+    setOriginalText(false)
+  }, [mediaType, id])
   // État personnel « en direct » (mis à jour immédiatement après une action)
   const live = useItemState(mediaType, id)
 
@@ -218,14 +236,26 @@ export default function MediaDetail({ mediaType }) {
 
   return (
     <div>
+      {/* Haut de la fiche (image, affiche, titre) : en arrivant, seul le thème joue ; la souris dessus (ordinateur),
+          le thème s'arrête et la bande-annonce remplace l'image, puis continue même si la souris s'en va */}
+      <div onMouseEnter={() => setStartTrailer(true)}>
       {/* Backdrop */}
-      <section className="relative -mx-4 -mt-4 h-[38vh] min-h-[240px] overflow-hidden sm:h-[46vh] sm:min-h-[300px] md:-mx-8 md:-mt-6 md:h-[62vh]">
+      {/* Téléphone : cadre au format de l'image (16:9), rien n'est recadré ; plus grand : hauteur d'écran, image à la
+          taille de l'écran (pas d'agrandissement flou) */}
+      <section className="relative -mx-4 -mt-4 aspect-video overflow-hidden sm:aspect-auto sm:h-[46vh] sm:min-h-[300px] md:-mx-8 md:-mt-6 md:h-[62vh]">
         {d.backdrop ? (
-          <img src={d.backdrop} alt="" className="fade-bottom absolute inset-0 h-full w-full object-cover object-top" />
+          <img
+            src={d.backdrop}
+            srcSet={tmdbSrcSet(d.backdrop)}
+            sizes="100vw"
+            alt=""
+            className={`fade-bottom absolute inset-0 h-full w-full object-cover object-[50%_25%] transition-opacity duration-1000 ${videoOn ? 'opacity-0' : ''}`}
+          />
         ) : (
           <div className="tint-accent-strong fade-bottom absolute inset-0" />
         )}
-        <div className="fade-left absolute inset-0 hidden md:block" />
+        <HeroTrailer d={d} settings={settings} onVisible={setVideoOn} active={startTrailer} hoverOnly delay={700} />
+        <div className="fade-left pointer-events-none absolute inset-0 hidden md:block" />
         <button
           onClick={() => navigate(-1)}
           className="absolute left-4 top-4 rounded-full bg-black/40 p-2 text-white backdrop-blur-md hover:bg-black/60 md:left-8"
@@ -236,7 +266,7 @@ export default function MediaDetail({ mediaType }) {
       </section>
 
       {/* En-tête */}
-      <div className="relative -mt-28 flex flex-col gap-5 sm:-mt-36 sm:gap-6 md:-mt-60 md:flex-row md:items-end">
+      <div className="relative -mt-14 flex flex-col gap-5 sm:-mt-36 sm:gap-6 md:-mt-60 md:flex-row md:items-end">
         <div className="w-28 shrink-0 sm:w-36 md:w-56">
           <Poster src={d.poster} title={d.title} mediaType={mediaType} className="shadow-2xl shadow-black/50" />
         </div>
@@ -294,6 +324,7 @@ export default function MediaDetail({ mediaType }) {
           </div>
         </div>
       </div>
+      </div>
 
       <div className="mt-6">
         <MockBanner show={d.mock} />
@@ -350,15 +381,28 @@ export default function MediaDetail({ mediaType }) {
         </p>
       )}
 
-      {/* Synopsis */}
+      {/* Synopsis : dans ta langue (sinon en anglais), bouton VO / VF quand la langue originale est autre */}
       <section className="mb-10 max-w-3xl">
-        {d.tagline && <p className="mb-2 text-sm italic text-text2">{d.tagline}</p>}
-        <p className="leading-relaxed text-text/90">{d.overview || t('Pas de synopsis disponible.')}</p>
+        {(d.tagline || d.overview_original) && (
+          <div className="mb-2 flex items-start justify-between gap-3">
+            {d.tagline ? <p className="text-sm italic text-text2">{d.tagline}</p> : <span />}
+            {d.overview_original && (
+              <button
+                onClick={() => setOriginalText(!originalText)}
+                title={originalText ? t('Synopsis dans ta langue') : t('Synopsis en version originale')}
+                className="shrink-0 rounded-md bg-bg3 px-2 py-0.5 text-xs font-semibold text-text2 transition hover:text-text"
+              >
+                {originalText ? versionLabel(d.overview_version, t) : t('VO')}
+              </button>
+            )}
+          </div>
+        )}
+        <p className="leading-relaxed text-text/90">{(originalText && d.overview_original) || d.overview || t('Pas de synopsis disponible.')}</p>
       </section>
 
       {isTv && <SeriesTracker data={d} active={settings?.active_platforms || []} />}
       <Availability data={d} active={settings?.active_platforms || []} />
-      <Trailer trailer={d.trailer} backdrop={d.backdrop} />
+      <Trailer trailers={d.trailers} trailer={d.trailer} backdrop={d.backdrop} />
       <Cast cast={d.cast} />
       <Crew crew={d.crew} />
 

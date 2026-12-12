@@ -88,7 +88,7 @@ def test_settings_fall_back_to_the_suggested_values():
         radarr_night = json.dumps({"enabled": True, "max": 10, "start": "25:00"})
         sonarr_night = "pas du json"
 
-    assert arr_night.config_of(Shared, "radarr") == {"enabled": True, "start": "00:00", "end": "00:55", "max": 10, "days": 7}
+    assert arr_night.config_of(Shared, "radarr") == {"enabled": True, "start": "00:00", "end": "00:55", "max": 10, "days": 7, "vost": 0}
     assert arr_night.config_of(Shared, "sonarr") == arr_night.DEFAULTS["sonarr"]
 
 
@@ -223,18 +223,46 @@ def test_radarr_unreachable_ends_the_night_quietly(fresh, monkeypatch):  # noqa:
     monkeypatch.setattr(ArrClient, "_req", down)
     monkeypatch.setattr(arr_night, "_clock", lambda: datetime(2026, 12, 9, 0, 10))
     _configure(enabled=True)
-    entry = asyncio.run(arr_night.run("radarr"))
+    # Radarr redémarre (mise à jour automatique) : rien n'est perdu, nouvel essai au tick suivant
+    assert asyncio.run(arr_night.run("radarr")) is None
+    state = arr_night.load_state()["radarr"]
+    assert "night" not in state and state["progress"]["error"] == "Radarr injoignable : ConnectError"
+    assert asyncio.run(arr_night.run("radarr")) is None  # toujours injoignable : on réessaie encore
+    # Plage finie sans retour de Radarr : la nuit entre au journal, en erreur
+    monkeypatch.setattr(arr_night, "_clock", lambda: datetime(2026, 12, 9, 7, 0))
+    asyncio.run(arr_night.run("radarr"))
+    [entry] = arr_night.journal("radarr")["log"]
     assert entry["stop"] == "error" and entry["error"] == "Radarr injoignable : ConnectError"
+
+
+def test_radarr_back_during_the_window_resumes_the_night(fresh, monkeypatch):  # noqa: F811
+    setup_admin(client())
+    monkeypatch.setattr(arr_night, "_clock", lambda: datetime(2026, 12, 9, 0, 10))
+    _configure(enabled=True)
+    down = [True]
+    fake = FakeArr({("GET", "/movie"): [movie(1, "Film", digitalRelease=iso(-3 * DAY))], ("GET", "/queue"): {"records": []}})
+
+    async def req(self, method, path, params=None, json=None, timeout=None):
+        if down[0]:
+            raise ServiceError("radarr", "Radarr injoignable : ConnectError")
+        return await fake(method, path, params, json, timeout)
+
+    monkeypatch.setattr(ArrClient, "_req", req)
+    assert asyncio.run(arr_night.run("radarr")) is None
+    down[0] = False  # Radarr a fini de redémarrer
+    entry = asyncio.run(arr_night.run("radarr"))
+    assert (entry["searched"], entry["stop"]) == (1, "done") and "error" not in entry
 
 
 def test_night_settings_and_journal_are_for_the_main_admin_only(fresh, monkeypatch):  # noqa: F811
     admin = client()
     setup_admin(admin)
     _configure()
-    night = {"enabled": True, "start": "02:00", "end": "04:00", "max": 20, "days": 5}
+    night = {"enabled": True, "start": "02:00", "end": "04:00", "max": 20, "days": 5, "vost": 72}
     assert admin.put("/api/settings", json={"radarr_night": night}).json()["radarr_night"] == night
     assert admin.get("/api/settings").json()["sonarr_night"] == arr_night.DEFAULTS["sonarr"]
     assert admin.put("/api/settings", json={"radarr_night": {**night, "start": "2h"}}).status_code == 422
+    assert admin.put("/api/settings", json={"radarr_night": {**night, "vost": -1}}).status_code == 422
     assert admin.get("/api/arr/radarr/night").json() == {"running": None, "log": []}
     fake = FakeArr({("GET", "/movie"): [movie(1, "Film du soir", digitalRelease=iso(-3 * DAY))], ("GET", "/queue"): {"records": []}})
 
@@ -309,4 +337,110 @@ def test_the_scheduled_tick_runs_one_pass_in_the_background(monkeypatch):
 def test_a_pass_interrupted_by_a_restart_is_no_longer_running():
     arr_night._update_state("sonarr", lambda s: {**s, "night": "2026-12-09", "running": "2026-12-09T00:01:00"})
     arr_night.clear_running()
-    assert arr_night.journal("sonarr")["running"] is None and arr_night.load_state()["sonarr"]["night"] == "2026-12-09"
+    state = arr_night.load_state()["sonarr"]
+    assert arr_night.journal("sonarr")["running"] is None and "night" not in state  # à reprendre si la plage dure encore
+    assert state["progress"]["night"] == "2026-12-09" and len(state["progress"]["restarts"]) == 1
+
+
+class Killed(Exception):
+    """Le conteneur s'arrête en pleine passe."""
+
+
+def _arr(monkeypatch, movies, message="Completed. 1 reports downloaded.", kill_at=None):
+    fake = FakeArr({("GET", "/movie"): movies, ("GET", "/queue"): {"records": []}}, message=message)
+
+    async def req(self, method, path, params=None, json=None, timeout=None):
+        if kill_at is not None and method == "POST" and path == "/command" and len(fake.commands) == kill_at:
+            raise Killed()
+        return await fake(method, path, params, json, timeout)
+
+    monkeypatch.setattr(ArrClient, "_req", req)
+    return fake
+
+
+def test_a_restart_during_the_window_resumes_the_night_within_its_maximum(fresh, monkeypatch):  # noqa: F811
+    setup_admin(client())
+    _configure(enabled=True, max=3)
+    monkeypatch.setattr(arr_night, "_clock", lambda: datetime(2026, 12, 9, 0, 10))
+    movies = [movie(i, f"Film {i}", digitalRelease=iso(-i * DAY)) for i in range(1, 6)]
+    _arr(monkeypatch, movies, kill_at=2)
+    with pytest.raises(Killed):
+        asyncio.run(arr_night.run("radarr"))
+    progress = arr_night.load_state()["radarr"]["progress"]  # écrit après chaque recherche
+    assert [i["label"] for i in progress["items"]] == ["Film 1 (2026)", "Film 2 (2026)"] and progress["grabbed"] == 2
+    arr_night.clear_running()  # démarrage suivant
+    # Radarr a noté la recherche des deux premiers : ils ne sont plus candidats
+    fake = _arr(monkeypatch, movies[2:])
+    entry = asyncio.run(arr_night.run("radarr"))
+    assert [c["movieIds"] for c in fake.commands] == [[3]]  # maximum 3 : une seule recherche de plus
+    assert (entry["searched"], entry["grabbed"], entry["stop"], len(entry["restarts"])) == (3, 3, "max", 1)
+    state = arr_night.load_state()["radarr"]
+    assert "progress" not in state and state["running"] is None and state["night"] == "2026-12-09"
+    assert asyncio.run(arr_night.run("radarr")) is None  # nuit faite
+    with SessionLocal() as db:
+        [n] = db.execute(select(Notification).where(Notification.kind == "download").execution_options(all_users=True)).scalars()
+        assert n.message == "Recherche nocturne Radarr : 3 sorties envoyées au téléchargement"  # un seul résumé, toute la nuit
+
+
+def test_a_restart_after_the_window_logs_the_night_as_interrupted(fresh, monkeypatch):  # noqa: F811
+    setup_admin(client())
+    _configure(enabled=True)
+    monkeypatch.setattr(arr_night, "_clock", lambda: datetime(2026, 12, 9, 0, 10))
+    _arr(monkeypatch, [movie(i, f"Film {i}", digitalRelease=iso(-i * DAY)) for i in range(1, 4)], kill_at=1)
+    with pytest.raises(Killed):
+        asyncio.run(arr_night.run("radarr"))
+    arr_night.clear_running()
+    monkeypatch.setattr(arr_night, "_clock", lambda: datetime(2026, 12, 9, 7, 0))  # redémarré après la plage
+    fake = _arr(monkeypatch, [])
+    assert asyncio.run(arr_night.run("radarr")) is None and fake.commands == []
+    [entry] = arr_night.journal("radarr")["log"]
+    assert (entry["night"], entry["searched"], entry["grabbed"], entry["stop"]) == ("2026-12-09", 1, 1, "restart")
+    assert "progress" not in arr_night.load_state()["radarr"]
+    with SessionLocal() as db:
+        [n] = db.execute(select(Notification).where(Notification.kind == "download").execution_options(all_users=True)).scalars()
+        assert n.message == "Recherche nocturne Radarr : 1 sortie envoyée au téléchargement"
+    # Le soir suivant, une nouvelle nuit
+    monkeypatch.setattr(arr_night, "_clock", lambda: datetime(2026, 12, 10, 0, 10))
+    _arr(monkeypatch, [movie(9, "Film 9", digitalRelease=iso(-DAY))])
+    assert asyncio.run(arr_night.run("radarr"))["night"] == "2026-12-10"
+
+
+def test_waiting_requests_are_searched_every_night_interactively(monkeypatch, tmp_path):
+    """Demande sans version qui convient : en tête chaque nuit, recherche interactive, raisons gardées, la source
+    acceptée par Radarr envoyée ; sinon les mêmes sources passent aux reprises de SynCiné."""
+    from app.services import arr_track, arr_why
+
+    monkeypatch.setattr(arr_why, "_path", lambda: tmp_path / "arr_why.json")
+    monkeypatch.setitem(arr_track.NO_MATCH, "radarr", {2})
+    movies = [movie(1, "Autre", digitalRelease=iso(-3 * DAY)), movie(2, "Demandé", digitalRelease=iso(-30 * DAY), lastSearchTime=iso(-DAY))]
+    found = [{"guid": "vost", "title": "Demande.VOSTFR", "rejections": ["Custom Formats VOSTFR have score -10000 below Movie's profile minimum 0"]},
+             {"guid": "ok", "indexerId": 3, "title": "Demande.MULTi", "approved": True},
+             {"guid": "ok2", "indexerId": 3, "title": "Demande.MULTi.2", "approved": True}]
+    c, fake = _client(monkeypatch, "radarr", {("GET", "/movie"): movies, ("GET", "/queue"): {"records": []}, ("GET", "/release"): found})
+    sent = []
+
+    async def req(method, path, params=None, json=None, timeout=None):
+        if method == "POST" and path == "/release":
+            sent.append(json)
+            return {}
+        return await fake(method, path, params, json, timeout)
+
+    monkeypatch.setattr(c, "_req", req)
+    items = asyncio.run(arr_night.candidates(c, 7))
+    assert [(i["label"], i.get("interactive", False)) for i in items] == [("Demandé (2026)", True), ("Autre (2026)", False)]
+    monkeypatch.setattr(arr_night, "_clock", lambda: datetime(2026, 12, 9, 0, 10))
+    res = asyncio.run(arr_night.night_pass(c, {**arr_night.DEFAULTS["radarr"], "max": 1}, "2026-12-09"))
+    assert res["items"] == [{"label": "Demandé (2026)", "status": "completed", "grabbed": 1, "interactive": True}]
+    assert sent == [{"guid": "ok", "indexerId": 3, "movieId": 2}] and not fake.commands
+    assert arr_why.of("radarr", 2)["counts"] == {"language": 1} and arr_why.of("radarr", 2)["accepted"] == 2
+
+    # Rien d'accepté : les sources déjà trouvées passent aux reprises (pas de seconde recherche)
+    fake.responses[("GET", "/release")] = found[:1]
+    seen = []
+
+    async def rescue(item, got):
+        seen.append(got)
+        return {"vost": 1}
+
+    n, extra = asyncio.run(arr_night.interactive(c, items[0], rescue))
+    assert (n, extra) == (0, {"vost": 1}) and seen == [found[:1]]

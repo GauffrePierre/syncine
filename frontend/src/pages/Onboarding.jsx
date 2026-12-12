@@ -1,6 +1,6 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { useNavigate } from 'react-router'
-import { ArrowLeft, ArrowRight, Check, Layers, Sparkles } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Check, Sparkles } from 'lucide-react'
 import Logo from '../components/layout/Logo'
 import Button from '../components/ui/Button'
 import Toaster from '../components/ui/Toaster'
@@ -10,6 +10,10 @@ import CinemaPicker from '../components/profile/CinemaPicker'
 import TraktConnect from '../components/profile/TraktConnect'
 import PlexConnect from '../components/profile/PlexConnect'
 import PushSettings from '../components/profile/PushSettings'
+import JellyfinConnect from '../components/profile/JellyfinConnect'
+import ServerServices from '../components/profile/ServerServices'
+import UsersPanel from '../components/admin/UsersPanel'
+import { ServerChecklist, Tour } from '../components/onboarding/Guides'
 import { useCountries, useSettings, useStatus, useUpdateSettings } from '../hooks/useMedia'
 import { useCurrentUser, usePersonal } from '../hooks/useAuth'
 import { useSettingsStore } from '../store/settingsStore'
@@ -72,27 +76,55 @@ function Region({ settings }) {
   )
 }
 
-function Services({ settings, status, isAdmin }) {
+// Bibliothèque du serveur (administrateur) : Plex d'abord, Jellyfin ou Emby sinon
+function Library({ settings, status }) {
+  const t = useT()
+  // Jellyfin / Emby replié tant qu'il n'est pas relié : la plupart des serveurs sont des serveurs Plex
+  const [jellyfin, setJellyfin] = useState(!!status?.jellyfin?.server_linked)
   return (
     <div className="space-y-4">
-      {isAdmin && (
+      <ConnectionCard
+        service="plex"
+        title="Plex"
+        color="var(--plex)"
+        description="Ta bibliothèque personnelle"
+        settings={settings}
+        connected={status?.plex?.configured}
+        optional
+        manualLabel="Saisie manuelle (URL du serveur + token)"
+        fields={[
+          { name: 'plex_url', label: 'URL du serveur', placeholder: 'http://ip-du-serveur:32400' },
+          { name: 'plex_token', label: 'Token (X-Plex-Token)', secret: true },
+        ]}
+      >
+        <PlexConnect settings={settings} />
+      </ConnectionCard>
+      {jellyfin || status?.jellyfin?.server_linked ? (
         <ConnectionCard
-          service="plex"
-          title="Plex"
-          color="var(--plex)"
-          description="Ta bibliothèque personnelle"
+          service="jellyfin"
+          title={status?.jellyfin?.kind === 'emby' ? 'Emby' : 'Jellyfin'}
+          color="#aa5cc3"
+          description="Ta bibliothèque Jellyfin ou Emby, tes vus et ta progression"
           settings={settings}
-          connected={status?.plex?.configured}
+          connected={status?.jellyfin?.configured}
           optional
-          manualLabel="Saisie manuelle (URL du serveur + token)"
-          fields={[
-            { name: 'plex_url', label: 'URL du serveur', placeholder: 'http://ip-du-serveur:32400' },
-            { name: 'plex_token', label: 'Token (X-Plex-Token)', secret: true },
-          ]}
+          testable={!!status?.jellyfin?.server_linked}
         >
-          <PlexConnect settings={settings} />
+          <JellyfinConnect status={status?.jellyfin} isAdmin />
         </ConnectionCard>
+      ) : (
+        <button onClick={() => setJellyfin(true)} className="text-sm text-accent2 hover:underline">
+          {t('J’utilise Jellyfin ou Emby')}
+        </button>
       )}
+    </div>
+  )
+}
+
+// Comptes personnels : Trakt (l'administrateur y crée aussi l'application du serveur), Jellyfin pour un membre, Letterboxd
+function Accounts({ settings, status, isAdmin }) {
+  return (
+    <div className="space-y-4">
       {(isAdmin || status?.trakt?.configured) && (
         <ConnectionCard
           service="trakt"
@@ -109,6 +141,20 @@ function Services({ settings, status, isAdmin }) {
           <TraktConnect settings={settings} />
         </ConnectionCard>
       )}
+      {!isAdmin && status?.jellyfin?.server_linked && (
+        <ConnectionCard
+          service="jellyfin"
+          title={status.jellyfin.kind === 'emby' ? 'Emby' : 'Jellyfin'}
+          color="#aa5cc3"
+          description="Ta bibliothèque Jellyfin ou Emby, tes vus et ta progression"
+          settings={settings}
+          connected={status.jellyfin.configured}
+          optional
+          testable
+        >
+          <JellyfinConnect status={status.jellyfin} isAdmin={false} />
+        </ConnectionCard>
+      )}
       <ConnectionCard
         service="letterboxd"
         title="Letterboxd"
@@ -123,6 +169,127 @@ function Services({ settings, status, isAdmin }) {
   )
 }
 
+const tmdbStep = (t, settings, status) => ({
+  key: 'tmdb',
+  title: t('La clé TMDB'),
+  intro: t('TMDB fournit les fiches, affiches, tendances et sorties. La clé est gratuite : crée un compte sur themoviedb.org, puis Paramètres → API.'),
+  body: (
+    <ConnectionCard
+      service="tmdb"
+      title="TMDB"
+      color="#01b4e4"
+      description="Métadonnées, tendances, sorties et disponibilités streaming"
+      helpUrl="https://www.themoviedb.org/settings/api"
+      helpLabel="Obtenir une clé"
+      settings={settings}
+      connected={status?.tmdb?.configured}
+      fields={[{ name: 'tmdb_api_key', label: 'Clé API (v3) ou jeton de lecture (v4)', secret: true, placeholder: 'ex. 3f2a…' }]}
+    />
+  ),
+})
+
+// Étapes communes à tous les parcours : ce qui ne regarde que la personne
+const tasteSteps = (t, settings) => [
+  {
+    key: 'platforms',
+    title: t('Tes plateformes'),
+    intro: t('Coche tes abonnements : SynCiné te signale ce qui y est disponible et te prévient quand un titre de ta watchlist y arrive.'),
+    body: <PlatformPicker settings={settings} />,
+  },
+  {
+    key: 'cinemas',
+    title: t('Tes cinémas'),
+    intro: t('Tes salles habituelles : leurs séances apparaissent dans « À venir » et dans Découvrir. Facultatif.'),
+    body: <CinemaPicker settings={settings} />,
+  },
+]
+
+const notificationStep = (t) => ({
+  key: 'notifications',
+  title: t('Les notifications'),
+  intro: t('Nouvel épisode, titre de ta watchlist disponible, service en panne : reçois-les aussi sur cet appareil.'),
+  body: <PushSettings />,
+})
+
+// Administrateur d'un serveur familial (et version personnelle, sans la famille) : il installe pour tout le monde
+function adminSteps({ t, user, settings, status, personal, askTmdb }) {
+  return [
+    {
+      key: 'welcome',
+      title: t('Bienvenue sur SynCiné, {name} !', { name: user?.name || '' }),
+      intro: personal
+        ? t('Quelques réglages et SynCiné te montre ce que tu peux regarder ce soir, où, et ce qui sort au cinéma près de chez toi. Tout reste modifiable dans le Profil.')
+        : t('Tu es l’administrateur : en quelques étapes, tu prépares SynCiné pour toute la famille. Le pays et la langue choisis ici seront aussi ceux des comptes que tu créeras.'),
+      body: <Region settings={settings} />,
+    },
+    askTmdb && tmdbStep(t, settings, status),
+    {
+      key: 'library',
+      title: t('Ta bibliothèque'),
+      intro: personal
+        ? t('Relie ton serveur Plex, Jellyfin ou Emby : SynCiné sait ce que tu possèdes déjà et reprend tes vus. Facultatif.')
+        : t('Relie ton serveur Plex, Jellyfin ou Emby : SynCiné sait ce que vous possédez déjà, et chacun peut se connecter avec son compte. Facultatif.'),
+      body: <Library settings={settings} status={status} />,
+    },
+    {
+      key: 'accounts',
+      title: t('Tes comptes'),
+      intro: personal
+        ? t('Relie tes comptes : watchlist, vus et notes sont réunis et synchronisés. Tout est facultatif.')
+        : t('Le Client ID Trakt sert à tout le serveur : chaque membre pourra ensuite relier son propre compte. Tout est facultatif.'),
+      body: <Accounts settings={settings} status={status} isAdmin />,
+    },
+    ...tasteSteps(t, settings),
+    !personal && {
+      key: 'family',
+      title: t('Ta famille'),
+      intro: t('Crée un compte pour chacun, ou autorise leurs comptes Plex, Jellyfin ou Emby : chacun a sa watchlist, ses notes, ses suggestions et son propre assistant de démarrage. Tu peux aussi le faire plus tard dans Profil → Admin → Comptes.'),
+      body: <UsersPanel />,
+    },
+    notificationStep(t),
+    {
+      key: 'done',
+      title: t('C’est prêt !'),
+      intro: personal
+        ? t('Découvre ce qui est disponible pour toi. Pense à protéger l’accès par un mot de passe dans le Profil si SynCiné est accessible hors de chez toi.')
+        : t('Voici ce qui est en place. Le reste peut attendre : SynCiné fonctionne dès que la clé TMDB est réglée.'),
+      body: personal ? <Tour status={status} /> : <ServerChecklist status={status} settings={settings} />,
+    },
+  ]
+}
+
+// Membre (ou administrateur sans l'accès au serveur) : rien à installer, juste ses goûts et la prise en main
+function memberSteps({ t, user, settings, status }) {
+  return [
+    {
+      key: 'welcome',
+      title: t('Bienvenue sur SynCiné, {name} !', { name: user?.name || '' }),
+      intro: t('Ton compte est à toi seul : ta watchlist, tes notes et tes suggestions. Quelques réglages et SynCiné te montre ce que tu peux regarder ce soir, où, et ce qui sort au cinéma près de chez toi.'),
+      body: <Region settings={settings} />,
+    },
+    {
+      key: 'server',
+      title: t('Déjà prêt pour toi'),
+      intro: t('L’administrateur a réglé ces services pour tout le monde : tu n’as rien à configurer.'),
+      body: user ? <ServerServices user={user} status={status} /> : null,
+    },
+    ...tasteSteps(t, settings),
+    {
+      key: 'accounts',
+      title: t('Tes comptes'),
+      intro: t('Relie tes comptes : watchlist, vus et notes sont réunis et synchronisés. Tout est facultatif.'),
+      body: <Accounts settings={settings} status={status} isAdmin={false} />,
+    },
+    notificationStep(t),
+    {
+      key: 'done',
+      title: t('C’est prêt !'),
+      intro: t('Voici l’essentiel pour bien commencer. Tout reste modifiable dans le Profil.'),
+      body: <Tour status={status} />,
+    },
+  ]
+}
+
 export default function Onboarding() {
   const t = useT()
   const navigate = useNavigate()
@@ -134,73 +301,14 @@ export default function Onboarding() {
   const [index, setIndex] = useState(0)
   const isAdmin = !!user?.is_admin && user.server_admin !== false // réglages du serveur : administrateur complet
 
+  // L'étape TMDB reste en place une fois la clé enregistrée (sinon l'assistant sauterait une étape)
+  const askTmdb = useRef(false)
+  if (status && !status.tmdb?.configured) askTmdb.current = true
+
   if (!settings) return null
 
-  const steps = [
-    {
-      key: 'welcome',
-      title: t('Bienvenue sur SynCiné, {name} !', { name: user?.name || '' }),
-      intro: t('Quelques réglages et SynCiné te montre ce que tu peux regarder ce soir, où, et ce qui sort au cinéma près de chez toi. Tout reste modifiable dans le Profil.'),
-      body: <Region settings={settings} />,
-    },
-    isAdmin && !status?.tmdb?.configured && {
-      key: 'tmdb',
-      title: t('La clé TMDB'),
-      intro: t('TMDB fournit les fiches, affiches, tendances et sorties. La clé est gratuite : crée un compte sur themoviedb.org, puis Paramètres → API.'),
-      body: (
-        <ConnectionCard
-          service="tmdb"
-          title="TMDB"
-          color="#01b4e4"
-          description="Métadonnées, tendances, sorties et disponibilités streaming"
-          helpUrl="https://www.themoviedb.org/settings/api"
-          helpLabel="Obtenir une clé"
-          settings={settings}
-          connected={status?.tmdb?.configured}
-          fields={[{ name: 'tmdb_api_key', label: 'Clé API (v3) ou jeton de lecture (v4)', secret: true, placeholder: 'ex. 3f2a…' }]}
-        />
-      ),
-    },
-    {
-      key: 'platforms',
-      title: t('Tes plateformes'),
-      intro: t('Coche tes abonnements : SynCiné te signale ce qui y est disponible et te prévient quand un titre de ta watchlist y arrive.'),
-      body: <PlatformPicker settings={settings} />,
-    },
-    {
-      key: 'cinemas',
-      title: t('Tes cinémas'),
-      intro: t('Tes salles habituelles : leurs séances apparaissent dans « À venir » et dans Découvrir. Facultatif.'),
-      body: <CinemaPicker settings={settings} />,
-    },
-    {
-      key: 'services',
-      title: t('Tes comptes'),
-      intro: isAdmin
-        ? t('Relie ton serveur Plex et tes comptes : watchlist, vus et notes sont réunis et synchronisés. Tout est facultatif.')
-        : t('Relie tes comptes : watchlist, vus et notes sont réunis et synchronisés. Tout est facultatif.'),
-      body: <Services settings={settings} status={status} isAdmin={isAdmin} />,
-    },
-    {
-      key: 'notifications',
-      title: t('Les notifications'),
-      intro: t('Nouvel épisode, titre de ta watchlist disponible, service en panne : reçois-les aussi sur cet appareil.'),
-      body: <PushSettings />,
-    },
-    {
-      key: 'done',
-      title: t('C’est prêt !'),
-      intro: personal
-        ? t('Découvre ce qui est disponible pour toi. Pense à protéger l’accès par un mot de passe dans le Profil si SynCiné est accessible hors de chez toi.')
-        : t('Découvre ce qui est disponible pour toi.'),
-      body: (
-        <div className="flex items-start gap-3 rounded-2xl tint-accent border border-line p-4 text-sm text-text2">
-          <Layers className="mt-0.5 h-5 w-5 shrink-0 text-accent2" />
-          {t('Astuce : le mode swipe (un titre à la fois, passe / ajoute / aime) affine très vite tes suggestions.')}
-        </div>
-      ),
-    },
-  ].filter(Boolean)
+  // Deux parcours : l'administrateur installe le serveur, le membre règle ses goûts et découvre l'appli
+  const steps = (isAdmin || personal ? adminSteps : memberSteps)({ t, user, settings, status, personal, askTmdb: askTmdb.current }).filter(Boolean)
 
   const step = steps[Math.min(index, steps.length - 1)]
   const last = index >= steps.length - 1

@@ -1,6 +1,6 @@
 # Démarrer avec la version serveur : administrateur
 
-> Au premier démarrage, un **assistant** te guide en quelques écrans : langue et pays, clé TMDB, plateformes, cinémas, serveur multimédia (Plex, Jellyfin ou Emby) et comptes, notifications. Chaque membre que tu ajoutes a aussi le sien. Tu peux le relancer plus tard (Profil → Apparence → Revoir l’assistant de démarrage).
+> Au premier démarrage, un **assistant** t’aide à préparer le serveur : langue et pays (repris pour les comptes que tu crées), clé TMDB, bibliothèque (Plex, Jellyfin ou Emby), Trakt et tes comptes, plateformes, cinémas, comptes de la famille, notifications, puis l’état du serveur (ce qui est actif, ce qui peut attendre). Chaque membre que tu ajoutes a le sien, plus court : il n’a rien à installer. Tu peux le relancer plus tard (Profil → Préférences → Apparence → Revoir l’assistant de démarrage).
 
 Tu installes SynCiné pour ta famille : tu configures les services une fois pour tous, puis tu ajoutes les comptes. Compte 20 minutes.
 
@@ -78,6 +78,8 @@ Quand un membre demande l'ajout d'un titre :
 - **Envoyer** (ou **Accepter**) : Radarr / Sonarr cherchent et téléchargent eux-mêmes ;
 - **Accepter et chercher les sources** : le titre est ajouté sans recherche automatique, puis la fenêtre **Choix de la source** s'ouvre. Si tu n'y télécharges rien : **Annuler la demande** (le titre est retiré de Radarr / Sonarr) ou **Laisser en recherche automatique**.
 
+**Suivi en direct** : une fois envoyée à Radarr / Sonarr, la demande montre son étape, mise à jour chaque minute : *Sortie à venir*, *En recherche*, *En téléchargement* (pourcentage et temps restant, aussi en barre au bas de l'affiche), *Arrive sur Plex* (fichier importé : SynCiné demande à Plex d'analyser son dossier), puis *Disponible* dès que le titre est dans la bibliothèque, et le membre est prévenu. Une série est disponible dès son premier épisode, avec « 8/10 épisodes » jusqu'à la fin. Les membres voient l'étape et le pourcentage, pas la catégorie ni la qualité. L'onglet **Demandes** range les demandes par état : *À valider*, *En téléchargement* (dont *En recherche*, la première heure après l'envoi), *À regarder* (téléchargement à l'arrêt ou import refusé, avec le message de Radarr / Sonarr), *Pas de version qui convient* (sorti, mais rien ne correspond aux réglages : date de sortie, dernière recherche, et si la recherche de nuit réessaiera), *Pas encore sortis* (par date) et *Terminées*. Les demandes sans version qui convient sont cherchées chaque nuit en recherche interactive (même nombre de requêtes aux indexeurs) : tu vois pourquoi les versions trouvées sont refusées, par exemple « 12 versions trouvées : 8 pas en français, 4 trop grosses ».
+
 **Annuler** : un nouveau clic sur une demande en cours (pastille de la fiche, horloge d'une affiche) l'annule, après confirmation. Les téléchargements en cours sont arrêtés ; le titre est retiré de Radarr / Sonarr s'il n'a encore aucun fichier, sinon les fichiers sont gardés et plus rien n'est téléchargé. Un membre peut annuler sa demande tant qu'elle est en attente.
 
 ### Sur la fiche d'un titre (toi seulement)
@@ -85,7 +87,7 @@ Quand un membre demande l'ajout d'un titre :
 - **Choix de la source** : les sources trouvées par les indexeurs (film, saison ou épisode), à côté de ce que tu as déjà, avec celle que Radarr / Sonarr recommandent en tête ; tri par qualité, taille, âge ou seeders, filtre 1080p / 2160p ; les sources refusées restent visibles avec leur motif et peuvent être forcées. Le volet **Qualité et dossier** y est aussi : changer la qualité ne lance rien et relance la liste, pour choisir la nouvelle version (Radarr / Sonarr remplacent l'ancienne à l'import) ; avec **Remplacer les fichiers actuels**, **Supprimer et retélécharger selon vos critères** laisse Radarr / Sonarr choisir, ou **Supprimer et retélécharger** sur une source la choisit.
 
 ### Recherche nocturne des manquants
-Radarr et Sonarr ne cherchent un titre qu'à son ajout, puis seulement dans leur flux RSS : une sortie parue avant la date prévue, ou un épisode manqué, n'est jamais revue. **Profil → Connexions → Radarr / Sonarr → Recherche nocturne** (désactivée par défaut) : chaque nuit, dans la plage choisie (proposé : 0 h – 0 h 55 pour les films, 1 h – 3 h 50 pour les épisodes, sans chevauchement), SynCiné relance une à une les recherches de ce qui manque, avec une pause d'une minute entre deux, au plus N par nuit, et s'arrête si un indexeur est coupé (trop de requêtes). **Aperçu de la prochaine nuit** montre ce qui serait cherché, sans rien lancer ; le journal des dernières nuits est juste en dessous, et une notification arrive quand des sorties sont envoyées au téléchargement.
+Radarr et Sonarr ne cherchent un titre qu'à son ajout, puis seulement dans leur flux RSS : une sortie parue avant la date prévue, ou un épisode manqué, n'est jamais revue. **Profil → Connexions → Radarr / Sonarr → Recherche nocturne** (désactivée par défaut) : chaque nuit, dans la plage choisie (proposé : 0 h – 0 h 55 pour les films, 1 h – 3 h 50 pour les épisodes, sans chevauchement), SynCiné relance une à une les recherches de ce qui manque, avec une pause d'une minute entre deux, au plus N par nuit, et s'arrête si un indexeur est coupé (trop de requêtes). Quand Sonarr ne trouve rien pour une saison parce que les sources portent le titre français ou original de la série (« Unknown Series »), SynCiné les reprend lui-même en appliquant les règles de Sonarr (qualité du profil, tailles, formats, liste noire) ; il le fait aussi pour une demande de série toujours en recherche 20 min après l'envoi. **Reportages : VOSTFR acceptée après (heures)** : un documentaire toujours sans version française passé ce délai après sa sortie (ou son ajout) est cherché la nuit suivante et, à défaut de VF, reçoit la meilleure source VOSTFR selon tes autres règles (qualité, taille, formats) ; 0 = jamais. Sans mise à niveau permise dans le profil, la VOSTFR reste quand la VF sort. **Aperçu de la prochaine nuit** montre ce qui serait cherché, sans rien lancer ; le journal des dernières nuits est juste en dessous, et une notification arrive quand des sorties sont envoyées au téléchargement. Si SynCiné redémarre pendant la plage (mise à jour, redémarrage du serveur), la nuit reprend là où elle s'était arrêtée, sans dépasser le maximum ; après la fin de la plage, elle apparaît au journal comme « interrompue par un redémarrage ».
 
 **Téléchargements bloqués** : un téléchargement terminé que Radarr / Sonarr n'importent pas depuis plus de 24 h déclenche une notification, avec la raison qu'ils donnent.
 
@@ -100,7 +102,24 @@ Si Plex **et** Jellyfin (ou Emby) sont reliés, un sélecteur en haut permet de 
 
 **Plusieurs administrateurs** : par défaut, les autres administrateurs ont les mêmes accès que toi : ce tableau de bord, la bibliothèque du serveur sans y relier leur propre compte (donc avec tes titres vus), les réglages du serveur et les sauvegardes (qui contiennent les jetons des services). Pour qu'ils gèrent seulement les comptes et les demandes, décoche **Profil → Préférences → Partage → Donner l'accès complet aux autres administrateurs** (seul le compte administrateur principal voit cette case).
 
-## 6. Check-list sécurité
+## 6. Sauvegardes
+
+**Profil → Admin → Sauvegardes** : une sauvegarde automatique par jour (active par défaut), le nombre à garder, une sauvegarde immédiate, le téléchargement. Les fichiers sont dans le dossier `backups` des données.
+
+**Avant chaque mise à jour qui modifie la base**, SynCiné en fait aussi une copie au démarrage, notée « avant la mise à jour vers X.Y.Z ». Ces copies sont gardées à part (les 3 dernières) et ne comptent pas dans le nombre de sauvegardes quotidiennes.
+
+**Revenir en arrière** (après une mise à jour qui pose problème, ou vers n'importe quelle sauvegarde), dans un terminal du serveur :
+
+```bash
+docker exec syncine python -m app.cli backups                # liste des sauvegardes
+docker exec syncine python -m app.cli restore --pre-update   # la base d'avant la dernière mise à jour
+docker exec syncine python -m app.cli restore <nom>          # ou une sauvegarde précise
+docker restart syncine
+```
+
+La restauration a lieu au redémarrage ; la base actuelle est d'abord sauvegardée (« avant une restauration »), on peut donc l'annuler de la même façon. Pour revenir aussi à l'ancienne version de SynCiné, remplace ensuite `latest` par cette version dans l'image (`ghcr.io/gauffrepierre/syncine:1.7.0` par exemple). Sur Unraid : icône du conteneur → **Console** pour les commandes (sans `docker exec syncine`), puis icône du conteneur → **Restart**.
+
+## 7. Check-list sécurité
 
 - [ ] Mot de passe administrateur long et unique.
 - [ ] **Double authentification** activée (Profil → Mon compte → Activer), codes de secours rangés en lieu sûr. Si un membre perd son téléphone : menu **⋯** de son compte → **Réinitialiser la double authentification**.

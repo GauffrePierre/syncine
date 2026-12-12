@@ -49,6 +49,15 @@ services:
       - TZ=Europe/London
       - PUID=1000      # output of the "id" command: uid
       - PGID=1000      # gid
+    # Optional, recommended: read-only container without needless privileges
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER, SETUID, SETGID]
 ```
 
 ```bash
@@ -56,6 +65,8 @@ docker compose up -d
 ```
 
 SynCiné is at `http://<machine-address>:3000`. Go to [first start](#first-start).
+
+> The last lines harden the container: only `/app/data` and `/tmp` (in memory) can be written, and once the data folder is handed to `PUID:PGID`, SynCiné runs with no privileges at all. If a flaw were ever exploited, an attacker could neither change SynCiné nor gain rights. Remove them if your system does not accept them.
 
 > Docker bypasses `ufw` / `firewalld` rules for published ports. To expose SynCiné only to an HTTPS proxy on the same machine, publish the port as `127.0.0.1:3000:8000`.
 
@@ -74,6 +85,12 @@ SynCiné is at `http://<machine-address>:3000`. Go to [first start](#first-start
 3. Check the port (3000 by default), the data folder (`/mnt/user/appdata/syncine`) and the edition (`server` or `personal`), then **Apply**.
 
 PUID/PGID are 99/100 (`nobody:users`), the Unraid convention. For the setup code: container icon → **Logs**.
+
+The template runs the container read-only and without needless privileges (**Extra Parameters** field, in advanced view). An install made before this setting keeps its old parameters: to opt in, replace the content of **Extra Parameters** with:
+
+```
+--restart unless-stopped --read-only --tmpfs /tmp --security-opt no-new-privileges:true --cap-drop ALL --cap-add CHOWN --cap-add DAC_OVERRIDE --cap-add FOWNER --cap-add SETUID --cap-add SETGID
+```
 
 An install with Docker Compose (no plugin) is described in the [README](../../../README.en.md#on-unraid).
 
@@ -194,7 +211,7 @@ OpenMediaVault 7 or 8, with the **compose** plugin from omv-extras.
 - **Server edition**: the first screen creates the **administrator account** and asks for a **setup code**, written to the container logs (`docker logs syncine 2>&1 | grep "code pour créer"`, or your system's *Logs* view).
 - **Personal edition**: the app opens directly. Protect it with a password if it can be reached from outside your home.
 
-An assistant then walks you through: language, country, TMDB key, streaming services, cinemas, media server (Plex, Jellyfin, Emby), notifications. Next steps are in the [administrator](server-admin.md) and [personal edition](personal-edition.md) guides.
+An assistant then walks you through: language, country, TMDB key, media server (Plex, Jellyfin, Emby), Trakt, streaming services, cinemas, family accounts, notifications. Next steps are in the [administrator](server-admin.md) and [personal edition](personal-edition.md) guides.
 
 ## HTTPS
 

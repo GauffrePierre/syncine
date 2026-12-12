@@ -16,6 +16,7 @@ export default {
 
   // --- Barre haute & recherche ---
   'Rechercher…': 'Suchen…',
+  'Rechercher un film, une série, une personne…': 'Film, Serie oder Person suchen…',
   Rechercher: 'Suchen',
   'Films, séries, ta bibliothèque…': 'Filme, Serien, deine Mediathek…',
   Fermer: 'Schließen',
@@ -151,6 +152,15 @@ export default {
   'Demande envoyée à Sonarr': 'Anfrage an Sonarr gesendet',
   'Envoyée à Radarr': 'An Radarr gesendet',
   'Envoyée à Sonarr': 'An Sonarr gesendet',
+  'En recherche': 'Wird gesucht',
+  'Sortie à venir': 'Erscheint demnächst',
+  'En téléchargement': 'Wird heruntergeladen',
+  'Arrive sur {server}': 'Kommt auf {server}',
+  'sortie le {date}': 'erscheint am {date}',
+  '≈ {n} min': '≈ {n} Min.',
+  '≈ {n} h': '≈ {n} Std.',
+  '{have}/{total} épisodes': '{have}/{total} Folgen',
+  '{have}/{total} épisode': '{have}/{total} Folge',
   'Ta demande « {title} » a été acceptée': 'Deine Anfrage „{title}“ wurde angenommen',
   'Ni Radarr ni Seerr ne sont prêts : règle-les dans Profil → Connexions': 'Weder Radarr noch Seerr ist bereit: richte sie unter Profil → Verbindungen ein',
   'Ni Sonarr ni Seerr ne sont prêts : règle-les dans Profil → Connexions': 'Weder Sonarr noch Seerr ist bereit: richte sie unter Profil → Verbindungen ein',
@@ -167,4 +177,7 @@ export default {
   'Sonarr connecté : crée une catégorie (dossier et qualité)': 'Sonarr verbunden: lege eine Kategorie an (Ordner und Qualität)',
   'Recherche nocturne {service} : {n} sorties envoyées au téléchargement': 'Nächtliche Suche {service}: {n} Releases zum Download geschickt',
   'Recherche nocturne {service} : 1 sortie envoyée au téléchargement': 'Nächtliche Suche {service}: 1 Release zum Download geschickt',
+  'Pas de version qui convient': 'Keine passende Version',
+  'À vérifier': 'Zu prüfen',
+  'date inconnue': 'Datum unbekannt',
 }

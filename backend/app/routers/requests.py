@@ -14,7 +14,7 @@ from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import func, select
 
 from app.models import MediaRequest, Notification, User
-from app.services import arr_categories, messages
+from app.services import arr_categories, arr_track, messages
 from app.services.context import Ctx, get_ctx
 from app.services.errors import NotConfigured, ServiceError
 
@@ -87,7 +87,9 @@ def _names(ctx: Ctx) -> dict[int, str]:
 
 
 def _for(ctx: Ctx, d: dict) -> dict:
-    """L'adresse de Seerr (réseau du serveur) n'est montrée qu'à l'admin."""
+    """L'adresse de Seerr (réseau du serveur) n'est montrée qu'à l'admin. Avancement en direct (Radarr / Sonarr) :
+    étape, pourcentage, heure estimée, épisodes (services/arr_track.py)."""
+    d = {**d, "progress": arr_track.progress_of(d.get("id"), ctx.server_admin)}
     return d if ctx.server_admin else {**d, "seerr_url": None}
 
 
@@ -245,6 +247,20 @@ async def create_request(body: RequestIn, ctx: Ctx = Depends(get_ctx)):
             _notify(ctx, admin.id, req, "{name} demande « {title} »", name=ctx.user.name)
     ctx.db.commit()
     return {"request": _out(ctx, req, _names(ctx)), "created": True, "message": message}
+
+
+@router.get("/progress")
+def requests_progress(ctx: Ctx = Depends(get_ctx)):
+    """Avancement des demandes suivies, par titre (« movie:123 ») : barre des affiches, pastille de la fiche, mises à
+    jour sans relire la fiche entière. Les siennes ; toutes pour l'administrateur."""
+    q = select(MediaRequest.id, MediaRequest.media_type, MediaRequest.tmdb_id).where(MediaRequest.status.in_(("sent", "available")))
+    if ctx.is_admin:
+        q = q.execution_options(all_users=True)
+    out = {}
+    for rid, media_type, tmdb_id in ctx.db.execute(q):
+        if p := arr_track.progress_of(rid, ctx.server_admin):
+            out[f"{media_type}:{tmdb_id}"] = p
+    return out
 
 
 @router.get("/choices/{media_type}/{tmdb_id}")

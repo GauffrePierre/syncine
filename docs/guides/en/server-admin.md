@@ -1,6 +1,6 @@
 # Getting started: server edition, administrator
 
-> On first start, an **assistant** walks you through a few screens: language and country, TMDB key, platforms, cinemas, media server (Plex, Jellyfin or Emby) and accounts, notifications. Every member you add gets one too. You can run it again later (Profile → Appearance → Run the setup assistant again).
+> On first start, an **assistant** helps you set the server up: language and country (also used for the accounts you create), TMDB key, library (Plex, Jellyfin or Emby), Trakt and your accounts, platforms, cinemas, family accounts, notifications, then the state of the server (what is active, what can wait). Every member you add gets their own, shorter one: they have nothing to install. You can run it again later (Profile → Preferences → Appearance → Run the setup assistant again).
 
 You're installing SynCiné for your family: you set up the services once for everyone, then add the accounts. About 20 minutes.
 
@@ -78,6 +78,8 @@ When a member requests a title:
 - **Send** (or **Accept**): Radarr / Sonarr search and download by themselves;
 - **Accept and search for sources**: the title is added without automatic search, then the **Choose the source** window opens. If you download nothing there: **Cancel the request** (the title is removed from Radarr / Sonarr) or **Leave it to automatic search**.
 
+**Live progress**: once sent to Radarr / Sonarr, the request shows its stage, updated every minute: *Release to come*, *Searching*, *Downloading* (percent and time left, also as a bar at the bottom of the poster), *Arriving on Plex* (file imported: SynCiné asks Plex to scan its folder), then *Available* as soon as the title is in the library, and the member is notified. A series is available from its first episode, with "8/10 episodes" until it is complete. Members see the stage and percent, not the category or quality. The **Requests** tab sorts requests by state: *To approve*, *Downloading* (including *Searching*, the first hour after sending), *Needs a look* (download stalled or import refused, with the Radarr / Sonarr message), *No suitable version* (released, but nothing matches the settings: release date, last search, and whether the night search will try again), *Not released yet* (by date) and *Done*. Requests without a suitable version are searched every night with an interactive search (same number of indexer requests): you see why the versions found were rejected, for example "12 versions found: 8 not in French, 4 too big".
+
 **Cancelling**: clicking an open request again (chip on the title page, clock on a poster) cancels it, after confirmation. Downloads in progress are stopped; the title is removed from Radarr / Sonarr if it has no file yet, otherwise the files are kept and nothing else is downloaded. A member can cancel their request while it is pending.
 
 ### On a title page (you only)
@@ -85,7 +87,7 @@ When a member requests a title:
 - **Choose the source**: the sources the indexers found (movie, season or episode), next to what you already have, with the one Radarr / Sonarr recommend at the top; sort by quality, size, age or seeders, 1080p / 2160p filter; rejected sources stay visible with their reason and can be forced. The **Quality and folder** panel is there too: changing the quality starts nothing and searches the list again, so you pick the new version (Radarr / Sonarr replace the old one on import); with **Replace the current files**, **Delete and download again by your criteria** lets Radarr / Sonarr choose, or **Delete and download again** on a source picks it.
 
 ### Night search for missing titles
-Radarr and Sonarr only search a title when it is added, then only through their RSS feed: a release out before the expected date, or a missed episode, is never looked at again. **Profile → Connections → Radarr / Sonarr → Night search** (off by default): every night, within the chosen window (suggested: 0:00–0:55 for movies, 1:00–3:50 for episodes, not overlapping), SynCiné runs the searches for what is missing one by one, with a one-minute pause between two, at most N per night, and stops if an indexer is cut off (too many requests). **Preview of the next night** shows what would be searched without starting anything; the journal of the last nights is right below, and a notification arrives when releases are sent to download.
+Radarr and Sonarr only search a title when it is added, then only through their RSS feed: a release out before the expected date, or a missed episode, is never looked at again. **Profile → Connections → Radarr / Sonarr → Night search** (off by default): every night, within the chosen window (suggested: 0:00–0:55 for movies, 1:00–3:50 for episodes, not overlapping), SynCiné runs the searches for what is missing one by one, with a one-minute pause between two, at most N per night, and stops if an indexer is cut off (too many requests). When Sonarr finds nothing for a season because the sources carry the series' French or original title (« Unknown Series »), SynCiné takes them itself with Sonarr's rules (profile quality, sizes, formats, blocklist); it also does so for a series request still searching 20 minutes after it was sent. **Documentaries: VOSTFR accepted after (hours)**: a documentary still without a French version that long after its release (or after it was added) is searched the next night and, if no French version is found, gets the best source with French subtitles under your other rules (quality, size, formats); 0 = never. If the profile does not allow upgrades, the subtitled file stays when the French version comes out. **Preview of the next night** shows what would be searched without starting anything; the journal of the last nights is right below, and a notification arrives when releases are sent to download. If SynCiné restarts during the window (update, server reboot), the night resumes where it stopped, without going over the maximum; after the end of the window, it shows in the journal as "interrupted by a restart".
 
 **Stuck downloads**: a finished download that Radarr / Sonarr have not imported for more than 24 hours sends a notification with the reason they give.
 
@@ -100,7 +102,24 @@ When Plex **and** Jellyfin (or Emby) are both linked, a switcher at the top move
 
 **Several administrators**: by default, the other administrators have the same access as you: this dashboard, the server's library without linking their own account (so with your watched titles), the server settings and the backups (which contain the services' tokens). To have them manage accounts and requests only, untick **Profile → Preferences → Sharing → Give the other administrators full access** (only the main administrator account sees this box).
 
-## 6. Security checklist
+## 6. Backups
+
+**Profile → Admin → Backups**: one automatic backup a day (on by default), how many to keep, back up now, download. The files are in the `backups` folder of the data.
+
+**Before each update that changes the database**, SynCiné also makes a copy at startup, labelled "before the update to X.Y.Z". These copies are kept apart (the last 3) and do not count towards the number of daily backups.
+
+**Going back** (after an update that causes trouble, or to any backup), in a terminal on the server:
+
+```bash
+docker exec syncine python -m app.cli backups                # list the backups
+docker exec syncine python -m app.cli restore --pre-update   # the database from before the last update
+docker exec syncine python -m app.cli restore <name>         # or a given backup
+docker restart syncine
+```
+
+The restore happens at the restart; the current database is backed up first ("before a restore"), so it can be undone the same way. To also go back to the previous SynCiné version, then replace `latest` with that version in the image (`ghcr.io/gauffrepierre/syncine:1.7.0` for example). On Unraid: container icon → **Console** for the commands (without `docker exec syncine`), then container icon → **Restart**.
+
+## 7. Security checklist
 
 - [ ] Long, unique administrator password.
 - [ ] **Two-factor authentication** on (Profile → My account → Enable), recovery codes kept somewhere safe. If a member loses their phone: their account's **⋯** menu → **Reset two-factor authentication**.

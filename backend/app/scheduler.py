@@ -325,6 +325,34 @@ s'affichent sans attendre TMDB ni plex.tv. Puis les pages lourdes (warm_pages)."
     return await for_each_user(one)
 
 
+async def warm_news() -> dict:
+    """Actu Ciné : flux relus et images des premiers articles téléchargées d'avance (réduites, en cache disque), pour
+    chaque compte actif ; une image commune à plusieurs comptes n'est téléchargée qu'une fois."""
+    from app.routers.news import active_sources
+    from app.services import news
+
+    done: set[str] = set()
+
+    async def one(ctx: Ctx) -> dict:
+        return {"images": await news.warm(active_sources(ctx), ctx.settings.youtube_api_key or "", done)}
+
+    return await for_each_user(one)
+
+
+async def track_requests() -> dict:
+    """Demandes envoyées à Radarr / Sonarr : avancement en direct et passage à « disponible » (services/arr_track.py)."""
+    from app.services import arr_track
+
+    return await arr_track.track()
+
+
+async def translated_titles() -> dict:
+    """Demandes de série sans source 20 min après l'envoi : sources au titre traduit reprises (services/arr_titles.py)."""
+    from app.services import arr_titles
+
+    return await arr_titles.fresh()
+
+
 async def daily_backup() -> dict | None:
     """Sauvegarde automatique de la base si la dernière date de plus de 23 h (réglages du serveur)."""
     import asyncio
@@ -367,6 +395,9 @@ def start_scheduler() -> None:
         (daily_backup, {"hours": 1}, now + timedelta(minutes=10), "db_backup"),
         (warm_releases, {"hours": 3}, now + timedelta(minutes=2), "watchlist_releases"),
         (prune_disk_cache, {"hours": 24}, now + timedelta(minutes=30), "disk_cache_prune"),
+        (warm_news, {"minutes": 30}, now + timedelta(minutes=4), "news_warm"),
+        (track_requests, {"minutes": 1}, now + timedelta(seconds=40), "requests_track"),
+        (translated_titles, {"minutes": 10}, now + timedelta(minutes=6), "translated_titles"),
     ]
     for func, interval, first, job_id in jobs:
         scheduler.add_job(func, "interval", **interval, next_run_time=first, id=job_id, replace_existing=True, max_instances=1, coalesce=True)

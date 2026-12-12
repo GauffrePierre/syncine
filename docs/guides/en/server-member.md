@@ -1,6 +1,6 @@
 # Getting started as a family member
 
-> On your first sign-in, an **assistant** walks you through a few screens: language and country, platforms, cinemas, accounts and notifications. You can run it again later (Profile → Appearance → Run the setup assistant again).
+> On your first sign-in, an **assistant** walks you through a few screens: language and country, the services the administrator has already set up for you (nothing to install), platforms, cinemas, your accounts (Trakt, Letterboxd, Jellyfin) and notifications, then a short tour of the app. You can run it again later (Profile → Preferences → Appearance → Run the setup assistant again).
 
 Someone opened an account for you on their SynCiné. You have your own watchlist, ratings, services and settings: nobody else sees them. About 5 minutes.
 
@@ -44,10 +44,11 @@ In **Profile**:
 5. **Sync**: **Sync now** gathers your watchlist, watched titles and ratings.
 6. **Notifications**: choose what shows under the bell.
 7. **Preferences → Sharing** (optional): the administrator sees the titles in your watchlist that you can't watch anywhere, to know what to add to the library. Nothing else is shared, and you can stop at any time.
+   **Preferences → Clips and music**: the trailer that plays without sound (hovering a poster, top of title pages) and the theme music of series pages (Plex has none for movies) are on; you can turn either off, for instance to save data. On a phone or tablet nothing starts by itself: tap the small ▶ at the top right of a poster to watch the clip (tap elsewhere to close it, or on the clip to open the title page), or the ▶ at the top right of a title page.
 8. **My account → Two-factor authentication** (recommended): scan the QR code with an authenticator app (Aegis, Google Authenticator, Bitwarden…) and keep the recovery codes. Lost phone? Use a recovery code, or ask the administrator to reset it.
 
 ### Request a film or series (Plex, Jellyfin or Emby accounts)
-Requests add a title to the server, so they are offered to accounts linked to the media server. On the page of a title that isn't in the library: **Request it**. Depending on the administrator's settings, the request goes straight through, or they receive and handle it; you're notified either way. Track your requests in **Profile → My requests**. While it is pending, clicking the request again (on the title page) cancels it.
+Requests add a title to the server, so they are offered to accounts linked to the media server. On the page of a title that isn't in the library: **Request it**. Depending on the administrator's settings, the request goes straight through, or they receive and handle it; you're notified either way. Track your requests in **Profile → My requests**: requests are grouped by state there (awaiting approval, downloading, stuck, no suitable version, not released yet, done); once accepted, a request shows where it stands (searching, downloading with the percent, arriving on Plex, available; or, if the title is out but no version suits yet, its release date and last search), also on the title page and as a bar at the bottom of the poster. You're notified as soon as it is available. While it is pending, clicking the request again (on the title page) cancels it.
 
 ### Install the app on your phone
 - **iPhone / iPad**: Safari → **Share → Add to Home Screen**. "Play on Plex" will offer to open the Plex app.

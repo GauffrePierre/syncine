@@ -57,7 +57,8 @@ The container:
 
 - starts with `docker/entrypoint.sh`, which sets ownership of `/app/data` to `PUID:PGID`, restricts permissions (`umask 077`, folder `700`, files `600`) and drops root with `setpriv`;
 - runs `uvicorn app.main:app --host 0.0.0.0 --port 8000 --proxy-headers`;
-- has a `HEALTHCHECK` on `/api/health` every 60 s.
+- has a `HEALTHCHECK` on `/api/health` every 60 s;
+- is hardened in `docker-compose.yml` and the Unraid template: read-only root filesystem (`read_only`, only `/app/data` and a `/tmp` tmpfs are writable), `no-new-privileges`, and every capability dropped except the five the entrypoint needs while still root (`CHOWN`, `DAC_OVERRIDE`, `FOWNER` to fix the data folder, `SETUID`, `SETGID` for `setpriv`). The server process ends with no capabilities. The app must therefore never write outside `config.data_dir` (temporary files: `/tmp`).
 
 Updating is `git pull && docker compose up -d --build` (or `docker compose pull && docker compose up -d`). The database is migrated at startup (see [Data model](05-data-model.md#lightweight-migrations)).
 
@@ -108,7 +109,11 @@ Everything is in the data folder: `cinesync.db` (accounts, settings, tokens, sta
 
 `services/backup.py` makes a consistent online copy with SQLite's backup API (safe with WAL), gzips it to `backups/syncine-YYYYMMDD-HHMMSS.db.gz` (mode 600) and keeps the newest `backup_keep` files. The scheduler job `db_backup` runs hourly and backs up when the newest file is older than 23 hours and `backup_enabled` is on (server settings, row 1). The admin endpoints are under `/api/admin/backups` (list, create, settings, download, delete); file names are validated against `NAME_RE`, so nothing else in the data folder can be reached. Treat backups as secrets.
 
-Restore with the container stopped: decompress the file over `cinesync.db`, delete `cinesync.db-wal` and `cinesync.db-shm`, start again. The entrypoint fixes ownership and permissions on start.
+**Before an update.** `init_db()` keeps the version that last migrated the database in the database itself (`PRAGMA user_version`, `major*10000 + minor*100 + patch`). At startup, if that version differs from `__version__` or the schema must change (missing table or column, table to rebuild), it first copies the database to `backups/syncine-pre-update-<version>-YYYYMMDD-HHMMSS.db.gz`, writes `data/.migration`, migrates, then stores the new version and removes the marker. A new install or a plain restart makes no copy. If the marker is still there (the previous migration crashed, the container restarts in a loop), no new copy is made: the one from before the first attempt is the right one. A copy that fails is logged and does not block startup. `pre-update` and `pre-restore` copies are kept apart from the daily rotation (`KEEP_SPECIAL` = 3), and listed with their `kind` and `version`.
+
+**Restore.** `python -m app.cli restore <name>` or `restore --pre-update` (inside the container, server running) only writes `data/restore-pending`. At the next start, `backup.apply_pending_restore()` runs at the top of `init_db()`, before any connection: it decompresses the backup, checks it is a readable SynCiné database (`quick_check`, `users` table), backs up the current database as `syncine-pre-restore-…`, removes the WAL files and swaps the file. An unreadable backup leaves the database alone; the request is used once, so a bad file cannot cause a loop. The restored database then goes through the normal migration (with its own pre-update copy if it is older). `python -m app.cli backups` lists the backups.
+
+By hand, with the container stopped: decompress the file over `cinesync.db`, delete `cinesync.db-wal` and `cinesync.db-shm`, start again. The entrypoint fixes ownership and permissions on start.
 
 ## Dependency updates: Dependabot
 

@@ -1,6 +1,6 @@
 # Getting started: personal edition
 
-> On first start, an **assistant** walks you through a few screens: language and country, platforms, cinemas, accounts (Plex, Jellyfin, Trakt, Letterboxd) and notifications. You can skip it and run it again later (Profile → Appearance → Run the setup assistant again).
+> On first start, an **assistant** walks you through a few screens: language and country, TMDB key, library (Plex, Jellyfin or Emby), accounts (Trakt, Letterboxd), platforms, cinemas and notifications, then a short tour. You can skip it and run it again later (Profile → Preferences → Appearance → Run the setup assistant again).
 
 For one person: no accounts, no mandatory sign-in. About 10 minutes.
 

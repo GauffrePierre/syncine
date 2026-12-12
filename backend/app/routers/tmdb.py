@@ -81,6 +81,16 @@ async def detail(media_type: MediaType, tmdb_id: int, ctx: Ctx = Depends(get_ctx
     return await ctx.tmdb.detail(media_type, tmdb_id)
 
 
+@router.get("/{media_type}/{tmdb_id}/trailer")
+async def trailer(media_type: MediaType, tmdb_id: int, ctx: Ctx = Depends(get_ctx)):
+    """Bande-annonce YouTube seule ({"key": …} ou null) : extrait lancé au survol d'une tuile."""
+    try:
+        found = await ctx.tmdb.trailer(media_type, tmdb_id)
+    except (ServiceError, AttributeError):  # titre introuvable, ou données de démonstration
+        found = None
+    return {"key": found["key"] if found else None}
+
+
 @router.get("/{media_type}/{tmdb_id}/providers")
 async def providers(media_type: MediaType, tmdb_id: int, ctx: Ctx = Depends(get_ctx)):
     data = await ctx.tmdb.providers(media_type, tmdb_id)

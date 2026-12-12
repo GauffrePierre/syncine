@@ -222,7 +222,27 @@ async def highlights(ctx: Ctx = Depends(get_ctx)):
                 seen.add(k)
                 slides.append(sl)
     await enrich(ctx, [s["item"] for s in slides])
+    await _slide_artwork(ctx, [s["item"] for s in slides])
     return {"slides": slides, "mock": ctx.tmdb.is_mock}
+
+
+async def _slide_artwork(ctx: Ctx, items: list[dict]) -> None:
+    """Carrousel en pleine largeur : fond sans texte en haute définition et affiche sans texte (téléphone), lus dans la
+    fiche TMDB (en cache ; la préparation des pages la garde prête). Une fiche indisponible garde l'image de la liste."""
+    from app.services.tmdb_client import artwork
+
+    if ctx.tmdb.is_mock:
+        return
+
+    async def one(item: dict) -> None:
+        try:
+            art = artwork(await ctx.tmdb.detail_raw(item["media_type"], item["id"]))
+        except ServiceError:
+            return
+        item["backdrop"] = art["backdrop"] or item.get("backdrop")
+        item["poster_art"] = art["poster_art"]
+
+    await asyncio.gather(*(one(i) for i in items))
 
 
 @router.get("/tv/{tmdb_id}/airing")
@@ -348,6 +368,7 @@ async def full_detail(media_type: Literal["movie", "tv"], tmdb_id: int, ctx: Ctx
             "url": plex_hit.get("plex_url") if plex_hit else None,
             "watch_url": plex_watch,
             "rating_key": plex_hit.get("rating_key") if plex_hit else None,
+            "theme": bool(plex_hit and plex_hit.get("theme")),  # thème musical (Plex) : /api/plex/theme/{type}/{id}
         },
         "trakt": {
             "configured": ctx.trakt_app is not None,

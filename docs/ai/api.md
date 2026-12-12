@@ -150,6 +150,10 @@ Regenerate: see `docs/ai/recipes.md` → *Regenerate this file*.
 |---|---|---|---|---|
 | GET | `/api/requests` | `list_requests` | session |  |
 | POST | `/api/requests` | `create_request` | session |  |
+| GET | `/api/tmdb/{media_type}/{tmdb_id}/trailer` | `trailer` | session | YouTube key of the title's trailer (`{key}` or null): preview when hovering a poster |
+| GET | `/api/plex/theme/{media_type}/{tmdb_id}` | `theme` | session | theme music of a title in the Plex library, relayed (path checked against `THEME_PATH`, audio only, 8 MB max, `sandbox` CSP) |
+| POST | `/api/arr/title/tv/{tmdb_id}/rest` | `series_rest` | main admin | after a source chosen for `season`: `download` true = every season monitored (new ones too) + SeriesSearch; false = only this season and seasons with files stay monitored, `monitorNewItems` none |
+| GET | `/api/requests/progress` | `requests_progress` | session | live progress of followed requests by title (`movie:603` → stage, percent, eta, episodes, date, server): own requests, all for admins |
 | GET | `/api/requests/choices/{media_type}/{tmdb_id}` | `new_request_choices` | admin | same as below, for the admin's own request from a title page |
 | GET | `/api/requests/{request_id}/accept` | `accept_options` | admin | destination, categories (suggested one), quality profiles |
 | POST | `/api/requests/{request_id}/send` | `send_request` | admin | accepts (optional `category`, `quality_profile`): Radarr / Sonarr, else Seerr |

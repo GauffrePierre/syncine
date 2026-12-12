@@ -23,7 +23,7 @@ Le compagnon des cinéphiles, auto-hébergé : streaming, cinémas, watchlist et
   <Category>MediaApp:Video Tools:</Category>
   <ExtraSearchTerms>cinesync movies films series watchlist trakt letterboxd plex jellyfin emby justwatch cinema showtimes recommendations</ExtraSearchTerms>
   <WebUI>http://[IP]:[PORT:8000]/</WebUI>
-  <ExtraParams>--restart unless-stopped</ExtraParams>
+  <ExtraParams>--restart unless-stopped --read-only --tmpfs /tmp --security-opt no-new-privileges:true --cap-drop ALL --cap-add CHOWN --cap-add DAC_OVERRIDE --cap-add FOWNER --cap-add SETUID --cap-add SETGID</ExtraParams>
   <Config Name="Web UI" Target="8000" Default="3000" Mode="tcp" Description="Interface port (HTTP). For HTTPS access (phone app, push notifications), put SynCiné behind a proxy (Tailscale serve, Nginx Proxy Manager, SWAG)." Type="Port" Display="always" Required="true" Mask="false">3000</Config>
   <Config Name="Data" Target="/app/data" Default="/mnt/user/appdata/syncine" Mode="rw" Description="SynCiné database and daily backups (back it up)." Type="Path" Display="always" Required="true" Mask="false">/mnt/user/appdata/syncine</Config>
   <Config Name="Edition" Target="CINESYNC_MODE" Default="server|personal" Mode="" Description="server: an administrator and family accounts, with sign-in. personal: one person, no sign-in (trusted networks only)." Type="Variable" Display="always" Required="true" Mask="false">server</Config>

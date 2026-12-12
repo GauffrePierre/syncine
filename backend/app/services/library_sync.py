@@ -541,7 +541,12 @@ async def _two_way(ctx: Ctx, collected: dict, rows: dict, prev_watchlist: dict, 
     watched = {s: set(d.get("watched") or {}) for s, d in collected.items() if "error" not in d}
     ratings = {s: dict(d.get("ratings") or {}) for s, d in collected.items() if "error" not in d}
     any_watched = set().union(*watched.values()) if watched else set()
-    lib_index = await ctx.plex_own.index() if ctx.plex_own else {}
+    # Serveur Plex injoignable : vus et notes passent par plex.tv (sans index), le reste de la synchronisation est gardé
+    try:
+        lib_index = await ctx.plex_own.index() if ctx.plex_own else {}
+    except ServiceError as e:
+        log.info("Bibliothèque Plex injoignable pendant la synchronisation : %s", e.message)
+        lib_index = {}
 
     if "trakt" in targets:
         dates = {}

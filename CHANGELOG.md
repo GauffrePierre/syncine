@@ -4,6 +4,99 @@ Notable changes in each SynCiné version (named CinéSync up to 1.0.2). Each sec
 [GitHub Releases](https://github.com/GauffrePierre/syncine/releases). Docker image: `ghcr.io/gauffrepierre/syncine`
 (from 1.1.0). The database is migrated automatically when a new version starts.
 
+## 1.7.5 - 2026-12-12
+
+For everyone:
+
+- Setup assistant in two journeys. The administrator of a family server sets the server up: country and language (also
+  used for the accounts they create), TMDB key, library (Plex, or Jellyfin / Emby), Trakt app and their own accounts,
+  platforms, cinemas, family accounts (the real Accounts panel, to create accounts or allow Plex / Jellyfin ones),
+  notifications, then a summary of the server: what is active, what can wait. A member has nothing to install: the
+  services already provided by the server, platforms, cinemas, their own accounts, notifications, then a short
+  getting-started tour (Discover, clips, search, watchlist, requests when the server takes them, swipe mode). The
+  personal edition keeps the administrator journey without the family step.
+- Trailers that play on their own, like Plex: hovering the middle of a poster on a computer opens a preview of its
+  trailer (not the top, with the logos and the request button, nor the bottom, with the four buttons); clicking the
+  preview opens the title page, it stays open while the mouse is near it, and a button turns the sound on or off
+  (the choice is remembered, also for title pages); hovering the Discover banner plays the trailer of the title shown
+  in its background, and the slideshow resumes when the mouse leaves; on a title page, only the theme music plays at first; moving the mouse over the top of the page (computer)
+  stops it and the trailer replaces the backdrop, then keeps playing while you read on, until it ends or you stop it
+  (best-definition trailer preferred; if the browser refuses the sound, it carries on muted instead of freezing); the trailer to start by hand further down stays, now as a smaller thumbnail that grows to the full width when
+  clicked. Theme music: on the page of
+  a series in your Plex library that has one (Plex has no themes for movies), its theme plays at low volume, relayed by SynCiné (your
+  Plex token never reaches the browser). Both can be turned off per account in Preferences → Clips and music.
+- Trailers on phones and tablets: a small ▶ at the top right of posters opens the same clip preview as hovering on a
+  computer (tap elsewhere or ✕ to close, tap the clip to open the title page), and a ▶ at the top right of a title
+  page plays the clip in place of the picture. On a computer, the ▶ of the title page also restarts a stopped clip,
+  or plays it when automatic clips are turned off.
+- Synopsis and trailers in your language when possible: a synopsis TMDB has not translated shows in English instead
+  of « no synopsis », and a VO / VF button next to it switches to the original language. The trailer section offers
+  the trailer in your language and, next to it, the one in the original version (also for Korean, Japanese… titles).
+- Sharper, better framed large images: the home banner and the top of title pages now use TMDB's best textless image
+  in high definition, at the size the screen needs (no more blurry upscaling on large or high-density screens). On a
+  phone, the banner shows a textless vertical poster instead of a cropped landscape image, and title pages show the
+  whole image (16:9) instead of a crop that cut faces off.
+- Search easier to reach: a wide search field at the left of the top bar on a computer, and a real "Search…" field
+  between the logo and the bell on a phone (instead of a small magnifier).
+- Requests followed live: once a request is sent to Radarr / Sonarr, it shows where it stands, updated every minute:
+  release to come, searching, downloading (percent and time left, also as a bar at the bottom of the poster),
+  arriving on Plex, available. SynCiné asks Plex to scan the title's folder as soon as it is imported, marks the
+  request available when it is in the library and notifies whoever asked for it; before, a request sent to Radarr /
+  Sonarr was never marked available on its own. A series is available from its first episode, with "8/10 episodes"
+  until it is complete. Members see the stage and the percent, not the category or the quality.
+- Requests list more compact, in two folding groups: in progress (open) and done (available or declined, folded).
+- Faster pages: Film News images are fetched ahead in the background, so the page no longer waits for each news
+  site; Discover suggestions no longer wait for Trakt's list of watched titles (already in SynCiné's database), Trakt
+  recommendations and the Plex library stay ready longer, and large Plex responses no longer hold up other requests.
+
+Radarr / Sonarr, for the administrator:
+
+- Requests tab sorted by state, in folding groups: to approve, downloading, needs a look (download stalled or import
+  refused, with the reason for the admin), no suitable version yet, not released yet (by date, unknown dates last),
+  done. « Searching » now only lasts the first hour: after that, a released title that nothing matches is shown as
+  « No suitable version », with its release date, its last search and whether the night search will try again. The
+  admin also sees why: requests in that state are searched every night (interactive search instead of the usual
+  command, same number of indexer requests), and the rejected versions are summed up, e.g. « 12 versions found: 8 not
+  in French, 4 too big ». On a phone, the buttons of a request go under its title when space is short.
+- Night search: documentaries can be accepted with French subtitles (VOSTFR) when no French version is out after a
+  delay you choose (hours after the release, or after the title was added; 0 = never, the default). A documentary
+  that becomes eligible is searched again that night; if Radarr / Sonarr take nothing, SynCiné picks the best
+  VOSTFR source with your other rules (quality, size, custom formats without the language penalties). A version
+  without French subtitles is never taken.
+- Series released under their French (or original) title are no longer stuck. Sonarr only knows a series by its
+  title (often English) and rejects a season published as « Le.Meurtre.de.JonBenet.Ramsey.S01… » as « Unknown
+  Series », so the episodes stayed missing. When Sonarr takes nothing (night search, or 20 minutes after a series
+  request), SynCiné now takes such a source itself if its title is the series' original title or its translation in
+  your language, and applies Sonarr's rules for it: quality profile, size limits, custom format scores, blocklist.
+  The night journal says how many came this way.
+- Choose the source: a source Sonarr does not recognise (« Unknown Series ») can be picked by hand. It used to fail
+  with a misleading « source expired » message.
+- Series and the source chosen by hand: after downloading a season (Choose the source), SynCiné asks about the other
+  seasons not downloaded yet: download the rest automatically, or stop at this season for now (the other seasons are
+  no longer monitored, so neither the night search nor new episodes add them). The window also says whether they are
+  followed, and the choice can be changed later.
+
+Reliability and safety:
+
+- More resilient night search and sync: if Radarr or Sonarr cannot be reached during the night window (restart,
+  automatic container update), the night search tries again every 10 minutes until the window ends instead of losing
+  the night; a sync no longer gets cancelled as a whole when the Plex server cannot be reached (watched titles and
+  ratings go through plex.tv, the rest is kept).
+- Safer updates: before an update that changes the database, SynCiné first saves a copy of it ("before the update to
+  X.Y.Z" in Profile → Admin → Backups, the last 3 kept apart from the daily backups). If the update goes wrong,
+  `docker exec syncine python -m app.cli restore --pre-update` then a restart brings the database back; any other
+  backup can be restored the same way (`python -m app.cli backups` lists them). The current database is saved before
+  a restore, so a restore can be undone too. See the administrator guide, "Backups".
+- Night search survives a restart: if SynCiné restarts during the night window (update, server reboot), the night
+  resumes where it stopped, within the nightly maximum, and titles already searched are not searched again. A restart
+  after the window shows the night as "interrupted by a restart" in the journal, with what was searched and sent;
+  before, that night was lost without a trace.
+- Hardened container: the `docker-compose.yml` and the Unraid template now run SynCiné read-only (only `/app/data`
+  and an in-memory `/tmp` can be written), without the right to gain privileges, and with every Linux capability
+  removed but the few needed at startup to hand the data folder to `PUID:PGID`. The server itself runs with none. An
+  existing Unraid install keeps its settings: to opt in, copy the new Extra Parameters from the template (see the
+  installation guide). Remove these lines if your system does not accept them.
+
 ## 1.7.0 - 2026-12-08
 
 Radarr / Sonarr, for the administrator:

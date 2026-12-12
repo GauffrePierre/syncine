@@ -155,9 +155,9 @@ Article images are served through `GET /api/news/image?u=<url>&s=<signature>`:
 
 - `services/news.py: proxied(url)` signs the URL with HMAC-SHA256 using the server secret (`services/secret.py`: `data/secret.key`, created with mode `0600`). Only URLs that came out of a feed are signed.
 - The route rejects bad signatures with 403, so it cannot be used as an open proxy.
-- The image is fetched with `safe_fetch`, decoded with Pillow (size-capped), resized to 640 px WebP and cached on disk in `data/cache/news-images` (pruned above 300 MB). Visitors' addresses are not exposed to the news sites.
+- The image is fetched with `safe_fetch`, decoded with Pillow (size-capped), resized to 640 px WebP and cached on disk in `data/cache/news-images` (pruned above 300 MB). Visitors' addresses are not exposed to the news sites. Every 30 minutes the scheduler job `news_warm` (`news.warm`) re-reads each active account's feeds and fetches the images of the first 60 articles one at a time (an image shared by several accounts once per pass), so the page rarely waits for a news site.
 
-Plex artwork is relayed the same way through `GET /api/plex/image` so the Plex token never reaches the browser (paths must start with `/library/`).
+Plex artwork is relayed the same way through `GET /api/plex/image` so the Plex token never reaches the browser (paths must start with `/library/`). Theme music too, through `GET /api/plex/theme/{type}/{id}`: the path comes from the library index and must match `/library/metadata/<n>/theme/<n>`, only an `audio/*` answer of 8 MB at most is relayed, with a `sandbox` CSP.
 
 ## Secrets never reach the browser
 
@@ -166,6 +166,7 @@ Plex artwork is relayed the same way through `GET /api/plex/image` so the Plex t
 - When the masked value comes back unchanged in `PUT /api/settings`, it is ignored, so saving a form never overwrites a key.
 - OAuth tokens (Trakt, plex.tv) are never serialised at all.
 - On disk, the entrypoint makes the data folder `700` and its files `600`, owned by `PUID:PGID`, and the server runs without root. Back up `cinesync.db` like a secret.
+- The shipped `docker-compose.yml` and Unraid template run the container read-only, with `no-new-privileges` and all capabilities dropped but those the entrypoint needs; the server process itself has none (see [Release and deploy](11-release-and-deploy.md#docker-compose)).
 
 ## See also
 

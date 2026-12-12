@@ -78,7 +78,7 @@ export default function HeroCarousel({ fallback, loading }) {
           exit={{ opacity: 0 }}
           transition={{ duration: 0.45 }}
         >
-          <HeroSection item={current.item} label={slideLabel(current.label, t)}>
+          <HeroSection item={current.item} label={slideLabel(current.label, t)} trailer={paused}>
             {count > 1 && (
               <div className="absolute right-4 top-4 z-10 flex items-center gap-2 md:bottom-10 md:right-8 md:top-auto">
                 <button

@@ -182,3 +182,30 @@ def test_wrapped_private_addresses_and_odd_signatures():
     assert not safe_fetch._public("::192.168.1.1")
     assert safe_fetch._public("64:ff9b::808:808")  # 8.8.8.8
     assert not news.valid_signature("https://example.org/a.jpg", "é" * 32)  # pas d'erreur 500
+
+
+def test_article_images_are_prepared_in_the_background(fresh, monkeypatch):  # noqa: F811
+    site = news._items(feedparser.parse(RSS), {"id": "t", "name": "Ciné Test", "kind": "site"})
+    video = news._items(feedparser.parse(YT), {"id": "y", "name": "Chaîne Test", "kind": "youtube"})
+
+    async def gather(sources, youtube_key=""):
+        return site + video, {}
+
+    fetched = []
+
+    async def image(url):
+        fetched.append(url)
+        if url.endswith("old.jpg"):
+            raise ServiceError("news", "Image illisible", 502)  # une image en échec n'arrête pas les autres
+        news._cached(url).write_bytes(b"webp")
+        return news._cached(url)
+
+    monkeypatch.setattr(news, "gather", gather)
+    monkeypatch.setattr(news, "image", image)
+    for p in news._cache_dir().glob("*.webp"):
+        p.unlink()
+    assert asyncio.run(news.warm([])) == 1
+    assert fetched == ["https://cine.example/dune.jpg", "https://cine.example/old.jpg"]  # pas la vignette YouTube
+    done = set()
+    assert asyncio.run(news.warm([], done=done)) == 0  # déjà en cache
+    assert asyncio.run(news.warm([], done=done)) == 0 and fetched.count("https://cine.example/old.jpg") == 2  # une fois par passe

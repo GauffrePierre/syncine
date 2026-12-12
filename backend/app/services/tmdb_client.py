@@ -53,6 +53,26 @@ def img(path: str | None, size: str = "w500") -> str | None:
     return f"{IMG_BASE}{size}{path}" if path else None
 
 
+def best_image(images: list[dict] | None, min_width: int = 0) -> str | None:
+    """Chemin de la meilleure image sans texte (iso_639_1 vide) : assez grande d'abord, puis la mieux notée, puis la plus
+    grande. L'image par défaut de TMDB porte souvent un titre incrusté, ou n'existe qu'en basse définition."""
+    textless = [i for i in images or [] if not i.get("iso_639_1") and i.get("file_path")]
+    if not textless:
+        return None
+    best = max(textless, key=lambda i: ((i.get("width") or 0) >= min_width, round(i.get("vote_average") or 0, 1),
+                                         i.get("vote_count") or 0, i.get("width") or 0))
+    return best["file_path"]
+
+
+def artwork(raw: dict) -> dict:
+    """Images d'un titre pour les grands formats : fond paysage sans texte en haute définition (sinon celui de TMDB) et
+    affiche sans texte (fond vertical de la bannière sur téléphone ; None s'il n'y en a pas)."""
+    images = raw.get("images") or {}
+    backdrop = best_image(images.get("backdrops"), 1920) or raw.get("backdrop_path")
+    poster = best_image(images.get("posters"), 1000)
+    return {"backdrop": img(backdrop, "original"), "poster_art": img(poster, "w780")}
+
+
 def normalize(raw: dict, media_type: str | None = None) -> dict | None:
     """Résultat TMDB (liste) -> MediaItem."""
     mt = raw.get("media_type") or media_type
@@ -91,9 +111,14 @@ def normalize_provider(p: dict, kind: str) -> dict:
     }
 
 
-def _pick_trailer(videos: list[dict], lang: str) -> dict | None:
-    yt = [v for v in videos if v.get("site") == "YouTube"]
+def _pick_trailer(videos: list[dict], lang: str, only_lang: bool = False) -> dict | None:
+    """Bande-annonce YouTube : dans la langue `lang` d'abord, puis l'officielle, puis toute bande-annonce ou teaser ; à
+    critères égaux, la meilleure définition (une vieille vidéo en 360p est floue en grand). only_lang : seulement dans
+    cette langue (None s'il n'y en a pas)."""
+    yt = [v for v in videos if v.get("site") == "YouTube" and (not only_lang or v.get("iso_639_1") == lang)]
+    yt.sort(key=lambda v: -(v.get("size") or 0))
     for pred in (
+        lambda v: v["type"] == "Trailer" and v.get("iso_639_1") == lang and v.get("official"),
         lambda v: v["type"] == "Trailer" and v.get("iso_639_1") == lang,
         lambda v: v["type"] == "Trailer" and v.get("official"),
         lambda v: v["type"] == "Trailer",
@@ -102,8 +127,45 @@ def _pick_trailer(videos: list[dict], lang: str) -> dict | None:
     ):
         for v in yt:
             if pred(v):
-                return {"key": v["key"], "name": v.get("name"), "site": "YouTube"}
+                return {"key": v["key"], "name": v.get("name"), "site": "YouTube", "lang": v.get("iso_639_1")}
     return None
+
+
+def _version(code: str | None, lang: str, orig: str | None) -> str:
+    """Version d'un texte ou d'une vidéo pour l'interface : « local » (langue de l'utilisateur), « original » (langue
+    originale du titre), sinon le code de la langue (« EN »)."""
+    if code and code == lang:
+        return "local"
+    if code and code == orig:
+        return "original"
+    return (code or "").upper()
+
+
+def trailers(videos: list[dict], lang: str, orig: str | None) -> list[dict]:
+    """Une ou deux bandes-annonces : dans la langue de l'utilisateur quand il y en a une, et en VO à côté."""
+    first = _pick_trailer(videos, lang)
+    if not first:
+        return []
+    out = [{**first, "version": _version(first["lang"], lang, orig)}]
+    if orig and orig != lang and first["lang"] != orig:
+        vo = _pick_trailer(videos, orig, only_lang=True)
+        if vo and vo["key"] != first["key"]:
+            out.append({**vo, "version": "original"})
+    return out
+
+
+def synopsis(raw: dict, lang: str) -> dict:
+    """Synopsis dans la langue de l'utilisateur, sinon en anglais (TMDB le laisse vide quand il n'est pas traduit), et
+    celui de la langue originale quand il diffère (bouton VO / VF de la fiche)."""
+    orig = raw.get("original_language")
+    texts = {t.get("iso_639_1"): ((t.get("data") or {}).get("overview") or "").strip()
+             for t in (raw.get("translations") or {}).get("translations") or []}
+    overview, version = (raw.get("overview") or "").strip(), "local"
+    if not overview and texts.get("en"):
+        overview, version = texts["en"], _version("en", lang, orig)
+    original = texts.get(orig) if orig and orig != lang else None
+    return {"overview": overview, "overview_version": version,
+            "overview_original": original if original and original != overview else None}
 
 
 def normalize_detail(raw: dict, media_type: str, lang: str = "fr", country: str = "CH") -> dict:
@@ -189,9 +251,10 @@ def normalize_detail(raw: dict, media_type: str, lang: str = "fr", country: str 
 
     detail = {
         **base,
+        **synopsis(raw, lang),  # overview (langue de l'utilisateur, sinon anglais), overview_version, overview_original
         "poster": img(raw.get("poster_path"), "w780"),
         "poster_small": img(raw.get("poster_path"), "w342"),
-        "backdrop": img(raw.get("backdrop_path"), "original"),
+        **artwork(raw),  # backdrop (sans texte, haute définition), poster_art
         "tagline": raw.get("tagline") or None,
         "status": raw.get("status"),
         "homepage": raw.get("homepage") or None,
@@ -206,7 +269,8 @@ def normalize_detail(raw: dict, media_type: str, lang: str = "fr", country: str 
         "certification": certification,
         "cast": cast,
         "crew": crew,
-        "trailer": _pick_trailer(videos, lang),
+        "trailer": _pick_trailer(videos, lang),  # aperçus automatiques : dans la langue de l'utilisateur si possible
+        "trailers": trailers(videos, lang, orig_lang),  # section Bande-annonce : la locale, et la VO à côté
         "videos": [
             {"key": v["key"], "name": v.get("name"), "type": v.get("type")} for v in videos if v.get("site") == "YouTube"
         ][:10],
@@ -508,18 +572,34 @@ class TMDBClient:
 
     async def detail_raw(self, media_type: str, tmdb_id: int) -> dict:
         if media_type == "movie":
-            append = "credits,videos,keywords,recommendations,similar,external_ids,release_dates"
+            append = "credits,videos,keywords,recommendations,similar,external_ids,release_dates,images,translations"
         else:
-            append = "credits,aggregate_credits,videos,keywords,recommendations,similar,external_ids,content_ratings"
+            append = "credits,aggregate_credits,videos,keywords,recommendations,similar,external_ids,content_ratings,images,translations"
         return await self._get(
             f"/{media_type}/{tmdb_id}",
             ttl=21600,
             append_to_response=append,
             include_video_language=f"{self.lang2},en,null",
+            include_image_language="null",  # images sans texte : fonds et affiches des grands formats (artwork)
         )
+
+    async def trailer(self, media_type: str, tmdb_id: int) -> dict | None:
+        """Bande-annonce YouTube du titre (même choix que la fiche) ; la fiche complète, gardée en cache, est ainsi
+        prête si on l'ouvre ensuite."""
+        raw = await self.detail_raw(media_type, tmdb_id)
+        return _pick_trailer(raw.get("videos", {}).get("results", []), self.lang2)
 
     async def detail(self, media_type: str, tmdb_id: int) -> dict:
         raw = await self.detail_raw(media_type, tmdb_id)
+        # Titre ni dans la langue de l'utilisateur ni en anglais (coréen, japonais…) : ses vidéos en VO ne sont pas
+        # dans la fiche (filtrée sur ces deux langues), lues à part pour proposer la bande-annonce en VO
+        orig = raw.get("original_language")
+        if orig and orig not in (self.lang2, "en"):
+            try:
+                vo = await self._get(f"/{media_type}/{tmdb_id}/videos", ttl=21600, language=orig, include_video_language=f"{orig},null")
+                raw = {**raw, "videos": {"results": (raw.get("videos") or {}).get("results", []) + (vo.get("results") or [])}}
+            except ServiceError:
+                pass
         return normalize_detail(raw, media_type, self.lang2, self.country)
 
     async def features_raw(self, media_type: str, tmdb_id: int) -> dict:

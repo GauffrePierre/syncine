@@ -158,10 +158,14 @@ def _thumbnail(data: bytes) -> bytes:
         return out.getvalue()
 
 
+def _cached(url: str):
+    return _cache_dir() / (hashlib.sha256(url.encode()).hexdigest()[:40] + ".webp")
+
+
 async def image(url: str):
     """Chemin du fichier en cache (créé si besoin) pour une image d'article."""
     d = _cache_dir()
-    path = d / (hashlib.sha256(url.encode()).hexdigest()[:40] + ".webp")
+    path = _cached(url)
     if path.exists():
         return path
     host = urlsplit(url).hostname or ""
@@ -292,6 +296,32 @@ async def gather(sources: list[dict], youtube_key: str = "") -> tuple[list[dict]
             seen.add(it["url"])
             unique.append(it)
     return unique, errors
+
+
+WARM_IMAGES = 60  # images préparées par compte : le haut de la page, dans l'ordre d'affichage
+
+
+async def warm(sources: list[dict], youtube_key: str = "", done: set[str] | None = None) -> int:
+    """Tâche de fond : flux relus (cache) et images des premiers articles téléchargées d'avance, une à la fois, pour
+    que la page s'ouvre sans attendre les sites. `done` : adresses déjà vues pendant cette passe (les comptes ont
+    souvent les mêmes sources). Renvoie le nombre d'images téléchargées."""
+    done = set() if done is None else done
+    items, _ = await gather(sources, youtube_key)
+    fetched = 0
+    for it in items[:WARM_IMAGES]:
+        img = it.get("image") or ""
+        if not img.startswith("/api/news/image?"):
+            continue  # vignettes YouTube : servies par YouTube
+        url = parse_qs(urlsplit(img).query).get("u", [""])[0]
+        if not url or url in done or _cached(url).exists():
+            continue
+        done.add(url)
+        try:
+            await image(url)
+            fetched += 1
+        except Exception as e:  # noqa: BLE001 — image absente ou illisible : la page la retentera
+            log.debug("Image d'article non préparée %s : %s", url, e)
+    return fetched
 
 
 # --- Sources personnelles ----------------------------------------------------------------

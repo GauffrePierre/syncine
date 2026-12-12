@@ -7,6 +7,7 @@ import { plex } from '../services/plex'
 import { user } from '../services/user'
 import { search } from '../services/search'
 import { notifications } from '../services/notifications'
+import { requests } from '../services/requests'
 import { toast } from '../store/uiStore'
 import { t } from '../i18n'
 
@@ -224,3 +225,15 @@ export const useGlobalSearch = (q) =>
 
 export const useNotifications = () =>
   useQuery({ queryKey: ['notifications'], queryFn: notifications.list, refetchInterval: 10 * 60_000 })
+
+// Avancement en direct des demandes Radarr / Sonarr, par titre ('movie:603') : une seule requête pour toutes les
+// affiches et la fiche, relue toutes les 30 s tant que quelque chose est suivi (sinon toutes les 2 min)
+export function useRequestProgress() {
+  const { data } = useQuery({
+    queryKey: ['requests', 'progress'],
+    queryFn: requests.progress,
+    staleTime: 20_000,
+    refetchInterval: (q) => (Object.keys(q.state.data || {}).length ? 30_000 : 120_000),
+  })
+  return data || {}
+}

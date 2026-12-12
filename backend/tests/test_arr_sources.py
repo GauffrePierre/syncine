@@ -158,6 +158,25 @@ def test_grab_sends_the_chosen_source_and_explains_an_expired_one(monkeypatch):
         assert e.status == 410 and "relance la recherche" in e.message
 
 
+def test_grab_ties_an_unknown_source_to_the_title(monkeypatch):
+    """Source au titre traduit (« Unknown Series ») : la série, ou l'épisode cherché, part avec elle."""
+    c, fake = _client(monkeypatch, "sonarr", {("GET", "/series"): [{"id": 876}]})
+    asyncio.run(c.grab("gl0p", 3, 454159))
+    asyncio.run(c.grab("ep1", 3, 454159, episode_id=51))
+    assert fake.sent("POST", "/release") == [{"guid": "gl0p", "indexerId": 3, "seriesId": 876},
+                                             {"guid": "ep1", "indexerId": 3, "seriesId": 876, "episodeId": 51}]
+    c, fake = _client(monkeypatch, "radarr", {("GET", "/movie"): [{"id": 12}]})
+    asyncio.run(c.grab("vf", 1, 603))
+    assert fake.sent("POST", "/release") == [{"guid": "vf", "indexerId": 1, "movieId": 12}]
+    unknown = ServiceError("sonarr", "Erreur Sonarr (404) : Unable to parse episodes in the release, will need to be manually provided", 404)
+    c, _ = _client(monkeypatch, "sonarr", {("GET", "/series"): [{"id": 876}]}, errors={("POST", "/release"): unknown})
+    try:
+        asyncio.run(c.grab("gl0p", 3, 454159))
+        raise AssertionError("erreur avalée")
+    except ServiceError as e:
+        assert e.status == 422 and "rattacher" in e.message
+
+
 def test_added_without_automatic_search(monkeypatch):
     c, fake = _client(monkeypatch, "radarr", {("GET", "/movie"): [], ("GET", "/movie/lookup/tmdb"): {"tmdbId": 603}})
     assert asyncio.run(c.add_movie(603, "/data/films", 4, search=False)) == "added"
@@ -210,8 +229,8 @@ def test_sources_add_and_grab_for_the_main_admin_only(fresh, monkeypatch):  # no
     async def releases(self, external_id, season=None, episode_id=None):
         return {"results": [], "recommended": None, "asked": [external_id, season, episode_id]}
 
-    async def grab(self, guid, indexer_id):
-        grabbed.append((guid, indexer_id))
+    async def grab(self, guid, indexer_id, external_id=None, episode_id=None):
+        grabbed.append((guid, indexer_id, external_id, episode_id))
 
     async def add_movie(self, tmdb_id, root_folder, quality_profile, search=True):
         added.append((tmdb_id, root_folder, quality_profile, search))
@@ -228,7 +247,7 @@ def test_sources_add_and_grab_for_the_main_admin_only(fresh, monkeypatch):  # no
     assert admin.get("/api/arr/title/tv/1396/releases?season=2").status_code == 409  # Sonarr non configuré
     assert admin.post("/api/arr/title/movie/603/grab", json={"guid": "bonne", "indexer_id": 1}).json() == {"ok": True}
     assert admin.post("/api/arr/title/movie/603/add", json={}).json()["state"] == "added"
-    assert grabbed == [("bonne", 1)] and added == [(603, "/data/films", 4, False)]
+    assert grabbed == [("bonne", 1, 603, None)] and added == [(603, "/data/films", 4, False)]
     member = add_member(admin)
     link_plex(member["id"])
     alice = login("alice", "provisoire1")
@@ -238,7 +257,7 @@ def test_sources_add_and_grab_for_the_main_admin_only(fresh, monkeypatch):  # no
     assert alice.post("/api/arr/title/movie/603/add", json={}).status_code == 403
     assert alice.get("/api/arr/title/tv/1396/episodes?season=1").status_code == 403
     assert alice.get("/api/arr/title/movie/603/files").status_code == 403
-    assert grabbed == [("bonne", 1)] and len(added) == 1
+    assert grabbed == [("bonne", 1, 603, None)] and len(added) == 1
 
 
 def test_adding_for_the_source_choice_records_the_request(fresh, monkeypatch):  # noqa: F811

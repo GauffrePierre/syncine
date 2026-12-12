@@ -113,6 +113,8 @@ This is the heart of SynCiné: suggestions built from **everything you've watche
 - For every title, the services it's on in your country: subscription, rent, buy. Your own subscriptions come first.
 - A "Watch on…" button that opens the right page, and the app itself on phones where possible.
 - Audience rating (TMDB) and, with a Plex account linked, IMDb and Rotten Tomatoes; trailer, cast, collection.
+- **Video clips, like on Plex**: rest the mouse on a poster to see its trailer (▶ on phones and tablets). At the top of a title page, the **theme music** of a series in your Plex library plays on arrival, then the trailer takes over when you hover. Sound and autoplay are set in Profile → Preferences.
+- **In your language**: synopsis and trailer in your language when they exist, an **original / translated** button for the synopsis, and the original-version trailer next to it.
 
 **Track**
 - **Watchlist, watched titles, ratings and favourites** gathered from Trakt, Plex and Letterboxd, and synced both ways (with a preview and safeguards).
@@ -138,12 +140,15 @@ This is the heart of SynCiné: suggestions built from **everything you've watche
 - **Cancel a request**: clicking an open request again cancels it (a member, their own while it is pending). Downloads in progress are stopped; the title is removed from Radarr / Sonarr if it has no file yet, otherwise the files are kept and nothing else is downloaded.
 - **Choose the source (interactive search)**: from the title page, the sources the indexers found for a movie, a season or an episode, next to what is already downloaded, with the one Radarr / Sonarr recommend at the top. Sort by quality, size, age or seeders, 1080p / 2160p filter; rejected sources stay visible with their translated reason and can be forced. No source chosen after adding a title: **Cancel the request** or **Leave it to automatic search**.
 - **Quality and folder**: change a title's quality or category, even right after its request. Another category moves the files already downloaded; another quality starts a new download, replacing the files if you wish (every season or only some). From the source choice, the list is searched again with the new quality and you pick the version, which replaces the old one on import.
-- **Night search for missing titles**: Radarr and Sonarr only search a title when it is added, then only through their RSS feed; a release out before the expected date, or a missed episode, is never looked at again. Every night, within the chosen window, SynCiné runs the searches for missing movies and episodes one by one, with a pause between two, a maximum per night and a stop if an indexer is cut off. Off by default; preview and journal in Profile → Connections.
+- **Night search for missing titles**: Radarr and Sonarr only search a title when it is added, then only through their RSS feed; a release out before the expected date, or a missed episode, is never looked at again. Every night, within the chosen window, SynCiné runs the searches for missing movies and episodes one by one, with a pause between two, a maximum per night and a stop if an indexer is cut off. Optionally, a documentary still without a French version after a chosen delay (72 h for instance) is taken with French subtitles. A season released under its French or original title, which Sonarr rejects (« Unknown Series »), is taken by SynCiné with Sonarr's rules (profile, size, formats). Off by default; preview and journal in Profile → Connections.
+- **Followed live**: once a request has gone to Radarr or Sonarr, its progress shows in the requests list, on the title page and on the poster: searching, downloading (percentage and time left), importing, then **available** once Plex has scanned the file. A series is available from its first episode ("8/10 episodes"). Members see the stage and the percentage; the administrator also sees why a released title is not downloaded yet ("12 versions found: 8 not in French, 4 too big"). The Requests tab is sorted by state: to approve, downloading, needs a look, no suitable version, not released yet, done.
+- **What about the other seasons?** After downloading a season by choosing the source, SynCiné asks whether to download the rest of the series automatically or stop there for now.
 - **Stuck downloads**: a finished download that Radarr or Sonarr has not managed to import for more than 24 hours (wrong season, fake file, manual import required…) sends the administrator a notification with the reason Radarr / Sonarr gives. Checked every hour, one alert per download; it follows the "Service outages" setting.
 
 **Everywhere**
 - Installable app (PWA) on iPhone, iPad, Android and desktop, designed for every screen size, light or dark theme.
-- A **first-run assistant** for every new account, a **settings search**, and on desktop a menu you arrange as you like.
+- A **first-run assistant** for every new account, in two journeys: the administrator sets the server up (TMDB key, library, Trakt, family accounts), a member has nothing to install and gets a tour of the app.
+- A **settings search**, and on desktop a menu you arrange as you like.
 - Interface in **French**, **English**, **Italian**, **German** and **Spanish**, notifications included.
 - **Fast**: the server prepares the heaviest pages ahead of time (Tonight, suggestions) and keeps TMDB answers on disk, within TMDB's limits. Going back from a title page returns you to the same place in the list.
 
@@ -203,6 +208,15 @@ Requirements: Docker with the Compose plugin. The image is published for PCs (am
          - TZ=Europe/Paris
          - PUID=1000                # data owner: output of the "id" command
          - PGID=1000
+       # Recommended: read-only container without unneeded privileges (remove if your system does not accept it)
+       read_only: true
+       tmpfs:
+         - /tmp
+       security_opt:
+         - no-new-privileges:true
+       cap_drop:
+         - ALL
+       cap_add: [CHOWN, DAC_OVERRIDE, FOWNER, SETUID, SETGID]
    ```
 
 2. Start it:
@@ -217,7 +231,7 @@ Requirements: Docker with the Compose plugin. The image is published for PCs (am
    docker logs syncine 2>&1 | grep "code pour créer"
    ```
 
-An assistant then walks you through the rest (TMDB key, country, streaming services, cinemas, media server…). For the phone app and access away from home, switch to **HTTPS** (see [HTTPS access](#https-access-and-mobile-app)).
+An assistant then walks you through the rest (country, TMDB key, media server, Trakt, streaming services, cinemas, family accounts…). For the phone app and access away from home, switch to **HTTPS** (see [HTTPS access](#https-access-and-mobile-app)).
 
 > 📦 **Guides per system**: [Unraid](docs/guides/en/installation.md#unraid) · [TrueNAS](docs/guides/en/installation.md#truenas) · [Proxmox](docs/guides/en/installation.md#proxmox) · [OpenMediaVault](docs/guides/en/installation.md#openmediavault) · [Docker Compose](docs/guides/en/installation.md#docker-compose).
 
@@ -264,7 +278,7 @@ If port 3000 is already taken (Nginx Proxy Manager…), change `CINESYNC_PORT` i
 
 > 📘 **Step-by-step guides** for each situation: [personal edition](docs/guides/en/personal-edition.md) · [server, administrator](docs/guides/en/server-admin.md) · [family member, with or without Plex](docs/guides/en/server-member.md).
 
-In short, everything is set up in **Profile**, in this order:
+The first-run assistant covers the essentials. In short, everything is then set up in **Profile**, in this order:
 
 1. **TMDB**: create a free key at [themoviedb.org](https://www.themoviedb.org/settings/api) (Settings → API). Without it, SynCiné shows demo data.
 2. **Region and services**: pick your country and tick your subscriptions. This drives badges, filters, the "Watch on…" button and notifications.
@@ -371,14 +385,18 @@ The database (`cinesync.db` in the data folder) is migrated automatically at sta
 
 **Backups**: SynCiné backs up its database every day into `backups/` (in the data folder) and keeps the last 7. In **Profile → Admin → Backups** you can change that number, turn automatic backups off, back up right away or download a copy. The tokens of your connected services are encrypted in it with the server key (`secret.key`, in the data folder, never copied into a backup): a backup alone does not give access to your services. Still keep copies somewhere safe (history, password hashes), ideally off the server too.
 
-**Restore** a backup:
+**Before every update that changes the database**, SynCiné also makes a copy of it at startup ("before the update to X.Y.Z"); the last 3 are kept apart.
+
+**Restore** a backup, for example after an update that causes trouble:
 
 ```bash
-docker compose stop
-gunzip -c data/backups/syncine-YYYYMMDD-HHMMSS.db.gz > data/cinesync.db
-rm -f data/cinesync.db-wal data/cinesync.db-shm
-docker compose start
+docker exec syncine python -m app.cli backups                # list the backups
+docker exec syncine python -m app.cli restore --pre-update   # the database from before the last update
+docker exec syncine python -m app.cli restore <name>         # or a given backup
+docker restart syncine
 ```
+
+The restore happens at restart, after a copy of the current database ("before a restore"), so it can be undone the same way. To also go back to the older version, replace `latest` with its number in the image (`ghcr.io/gauffrepierre/syncine:1.7.0` for example). On Unraid, type the commands in the container's **Console**, without `docker exec syncine`.
 
 On another installation (without the original `secret.key` file), the restored database starts with the services disconnected: reconnect them in **Profile → Connections** and turn two-factor sign-in back on. To keep everything in one go, copy the whole data folder.
 
@@ -411,7 +429,7 @@ In the `.env` file (see [`.env.example`](.env.example)). Service keys are entere
   - every account only sees its own data.
 - Service keys and tokens are never sent to the browser. The administrator only sees a masked preview.
 - Radarr and Sonarr only receive requests accepted by the administrator. Their settings, and changing a title's quality, are for the main administrator only; members never see them.
-- The container runs without root privileges, and the database is readable only by its owner.
+- The container runs without root privileges, read-only (only the data can be changed), and the database is readable only by its owner.
 - The **personal edition** has no sign-in: never expose it directly to the Internet.
 
 To report a vulnerability, see [SECURITY.md](SECURITY.md).

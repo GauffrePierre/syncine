@@ -472,6 +472,22 @@ export default function Profile() {
 
       {show('prefs') && (
         <>
+          <Section title={t('Apparence')} keywords="apparence appearance thème theme sombre dark clair light assistant démarrage setup app plex netflix">
+            <Tabs
+              value={settings.theme}
+              onChange={changeTheme}
+              options={[
+                { value: 'auto', label: 'Auto', icon: Monitor },
+                { value: 'light', label: 'Clair', icon: Sun },
+                { value: 'dark', label: 'Sombre', icon: Moon },
+              ]}
+            />
+            <AppPrefsReset />
+            <Link to="/welcome" className="mt-4 inline-flex items-center gap-1.5 text-sm text-accent2 hover:underline">
+              <Sparkles className="h-4 w-4" /> {t('Revoir l’assistant de démarrage')}
+            </Link>
+          </Section>
+
           <Section title={t('Région & Langue')} keywords="pays country langue language interface anglais english français region" description={t('Le pays détermine les disponibilités et sorties affichées ; la langue des contenus, celle des titres et résumés.')}>
             <div className="grid gap-4 sm:grid-cols-2">
               <label className="block">
@@ -606,20 +622,33 @@ export default function Profile() {
             </div>
           </Section>
 
-          <Section title={t('Apparence')} keywords="apparence appearance thème theme sombre dark clair light assistant démarrage setup app plex netflix">
-            <Tabs
-              value={settings.theme}
-              onChange={changeTheme}
-              options={[
-                { value: 'auto', label: 'Auto', icon: Monitor },
-                { value: 'light', label: 'Clair', icon: Sun },
-                { value: 'dark', label: 'Sombre', icon: Moon },
-              ]}
-            />
-            <AppPrefsReset />
-            <Link to="/welcome" className="mt-4 inline-flex items-center gap-1.5 text-sm text-accent2 hover:underline">
-              <Sparkles className="h-4 w-4" /> {t('Revoir l’assistant de démarrage')}
-            </Link>
+          <Section title={t('Extraits et musique')} keywords="bande-annonce trailer extrait vidéo video thème theme musique music son sound autoplay plex">
+            <div className="space-y-2">
+              <label className="flex cursor-pointer items-start justify-between gap-4 rounded-2xl border border-line bg-bg2 px-4 py-3">
+                <span className="min-w-0">
+                  <span className="block text-sm font-medium">{t('Extraits vidéo automatiques')}</span>
+                  <span className="mt-0.5 block text-xs text-text2">{t("La bande-annonce se lance sans le son au survol d'une affiche (ordinateur) et en fond en haut des fiches (ordinateur, ou téléphone en Wi-Fi).")}</span>
+                </span>
+                <input
+                  type="checkbox"
+                  checked={settings.autoplay_trailers !== false}
+                  onChange={(e) => update.mutate({ autoplay_trailers: e.target.checked })}
+                  className="mt-0.5 h-5 w-5 shrink-0 accent-[var(--accent)]"
+                />
+              </label>
+              <label className="flex cursor-pointer items-start justify-between gap-4 rounded-2xl border border-line bg-bg2 px-4 py-3">
+                <span className="min-w-0">
+                  <span className="block text-sm font-medium">{t('Thème musical des fiches')}</span>
+                  <span className="mt-0.5 block text-xs text-text2">{t("Sur la fiche d'une série de ta bibliothèque Plex qui en a un (Plex n'en a pas pour les films), son thème joue à volume bas ; un bouton en haut de la fiche le coupe.")}</span>
+                </span>
+                <input
+                  type="checkbox"
+                  checked={settings.play_themes !== false}
+                  onChange={(e) => update.mutate({ play_themes: e.target.checked })}
+                  className="mt-0.5 h-5 w-5 shrink-0 accent-[var(--accent)]"
+                />
+              </label>
+            </div>
           </Section>
 
           <Section title={t('Titres masqués')} keywords="masqués hidden pas intéressé not interested" description={t("Marqués « pas intéressé » : ils n'apparaissent plus dans tes suggestions (ni dans tes recommandations Trakt).")}>

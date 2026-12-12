@@ -152,7 +152,7 @@ class ArrClient:
             return {"present": False}
         sr = found[0]
         seasons = [{"number": x["seasonNumber"], "files": (x.get("statistics") or {}).get("episodeFileCount", 0),
-                    "episodes": (x.get("statistics") or {}).get("totalEpisodeCount", 0)}
+                    "episodes": (x.get("statistics") or {}).get("totalEpisodeCount", 0), "monitored": bool(x.get("monitored"))}
                    for x in sr.get("seasons", []) if x.get("seasonNumber", 0) > 0]
         return {"present": True, "quality_profile": sr.get("qualityProfileId"), "root_folder": _root(sr), "seasons": seasons}
 
@@ -261,6 +261,10 @@ class ArrClient:
         else:
             params = {"seriesId": await self._series_id(external_id), "seasonNumber": 1 if season is None else season}
         found = await self._req("GET", "/release", params=params, timeout=SEARCH_TIMEOUT) or []
+        if not episode_id:  # raisons des refus, pour l'onglet Demandes (arr_why)
+            from app.services import arr_why
+
+            arr_why.record(self.kind, params.get("movieId") or params.get("seriesId"), found)
         results = [_release(r, i) for i, r in enumerate(found) if r.get("guid")]
         best = next((r for r in results if r["approved"]), None)
         return {"results": results, "recommended": best["guid"] if best else None}
@@ -330,15 +334,53 @@ class ArrClient:
         else:
             await self._command("SeriesSearch", seriesId=await self._series_id(external_id))
 
-    async def grab(self, guid: str, indexer_id: int) -> None:
+    async def follow_rest(self, tvdb_id: int, season: int, download: bool) -> None:
+        """Après la source choisie pour une saison : la suite de la série. download : toutes les saisons surveillées
+        (nouvelles comprises) et recherche lancée. Sinon : seules cette saison et celles qui ont déjà des fichiers restent
+        surveillées, les nouvelles saisons ne le seront pas (la recherche nocturne et le flux RSS n'y touchent plus)."""
+        found = await self._req("GET", "/series", params={"tvdbId": tvdb_id}) or []
+        if not found:
+            raise ServiceError(self.kind, "Cette série n'est pas dans Sonarr", 404)
+        series = found[0]
+        series["monitored"] = True
+        for s in series.get("seasons", []):
+            n, files = s["seasonNumber"], (s.get("statistics") or {}).get("episodeFileCount", 0)
+            if n > 0:
+                s["monitored"] = download or n == season or files > 0
+        series["monitorNewItems"] = "all" if download else "none"  # Sonarr 4 (ignoré par Sonarr 3)
+        await self._req("PUT", f"/series/{series['id']}", json=series)
+        if download:
+            await self._command("SeriesSearch", seriesId=series["id"])
+
+    async def grab(self, guid: str, indexer_id: int, external_id: int | None = None, episode_id: int | None = None) -> None:
         """Télécharge la source choisie (envoyée au client de téléchargement), même refusée par les règles du service.
-        Radarr / Sonarr ne la gardent que 30 min après la recherche."""
+        Radarr / Sonarr ne la gardent que 30 min après la recherche. Le titre (film, série, ou épisode cherché) part
+        avec elle : une source au nom inconnu (titre traduit, « Unknown Series ») est alors rattachée à ce titre au
+        lieu d'être refusée ; Radarr / Sonarr l'ignorent quand ils ont reconnu la source eux-mêmes."""
+        body: dict = {"guid": guid, "indexerId": indexer_id}
+        if external_id:
+            if self.kind == "radarr":
+                body["movieId"] = await self._movie_id(external_id)
+            else:
+                body["seriesId"] = await self._series_id(external_id)
+                if episode_id:
+                    body["episodeId"] = episode_id
         try:
-            await self._req("POST", "/release", json={"guid": guid, "indexerId": indexer_id}, timeout=60.0)
+            await self._req("POST", "/release", json=body, timeout=60.0)
         except ServiceError as e:
             if e.status == 404:
-                raise ServiceError(self.kind, "Source expirée : relance la recherche", 410) from e
+                raise _grab_error(self.kind, e) from e
             raise
+
+
+def _grab_error(kind: str, e: ServiceError) -> ServiceError:
+    """404 au téléchargement : source sortie du cache (recherche trop ancienne), ou source que le service ne sait
+    pas rattacher au titre (« Unable to find matching series / parse episodes »)."""
+    if "unable to" in e.message.lower():
+        text = "Radarr ne sait pas à quel film rattacher cette source" if kind == "radarr" else \
+            "Sonarr ne sait pas à quels épisodes rattacher cette source"
+        return ServiceError(kind, text, 422)
+    return ServiceError(kind, "Source expirée : relance la recherche", 410)
 
 
 def _file(f: dict) -> dict:

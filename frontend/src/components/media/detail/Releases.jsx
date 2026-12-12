@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { ArrowDownUp, Check, ChevronDown, Download, HardDrive, Loader2, RefreshCw, SlidersHorizontal, Sparkles, X } from 'lucide-react'
+import { ArrowDownUp, Check, ChevronDown, Download, HardDrive, Layers, Loader2, RefreshCw, SlidersHorizontal, Sparkles, X } from 'lucide-react'
 import Modal from '../../ui/Modal'
 import Button from '../../ui/Button'
 import { QualityForm } from './ChangeQuality'
@@ -224,6 +224,7 @@ export default function Releases({ d, mediaType, onClose, added: addedAtOpen = n
   const [hideRejected, setHideRejected] = useState(false)
   const [confirming, setConfirming] = useState(null)
   const [sent, setSent] = useState([])
+  const [grabbedSeason, setGrabbedSeason] = useState(null) // saison dont une source vient d'être choisie : la suite est demandée
   const [editing, setEditing] = useState(false) // volet « Qualité et dossier » ouvert
   // « Remplacer » coché dans le volet : changement à appliquer avec la source choisie (fichiers actuels supprimés)
   const [replaceWith, setReplaceWith] = useState(null)
@@ -266,7 +267,7 @@ export default function Releases({ d, mediaType, onClose, added: addedAtOpen = n
     // Source envoyée d'abord : si elle a expiré, rien n'est supprimé ; ensuite qualité changée et anciens fichiers
     // supprimés (sans recherche automatique), la source choisie les remplace
     mutationFn: async (r) => {
-      await arr.grab(mediaType, d.id, r)
+      await arr.grab(mediaType, d.id, r, isTv ? episode : null)
       if (!replaceWith) return null
       try {
         return await arr.changeQuality(mediaType, d.id, { ...replaceWith, search: false })
@@ -276,6 +277,7 @@ export default function Releases({ d, mediaType, onClose, added: addedAtOpen = n
     },
     onSuccess: (changed, r) => {
       setSent((s) => [...s, r.guid])
+      if (isTv) setGrabbedSeason(season)
       setConfirming(null)
       if (changed) {
         setEditing(false)
@@ -369,6 +371,7 @@ export default function Releases({ d, mediaType, onClose, added: addedAtOpen = n
           </div>
 
           {isTv && !seasons.length && <p className="text-sm text-text2">{t('Aucune saison de cette série dans Sonarr pour le moment.')}</p>}
+          {isTv && season != null && <RestOfSeries d={d} seasons={seasons} season={grabbedSeason ?? season} highlight={grabbedSeason != null} />}
 
           {owned?.length > 0 && (
             <div>
@@ -461,5 +464,51 @@ export default function Releases({ d, mediaType, onClose, added: addedAtOpen = n
         </div>
       )}
     </Modal>
+  )
+}
+
+/**
+ * Série : les autres saisons pas encore complètes. Après une source choisie pour une saison, la suite est demandée
+ * (mise en avant) : tout télécharger automatiquement, ou s'arrêter à cette saison pour le moment (les autres ne sont
+ * plus surveillées : ni la recherche nocturne, ni les nouveaux épisodes n'y touchent). Rien s'il ne manque rien.
+ */
+function RestOfSeries({ d, seasons, season, highlight }) {
+  const t = useT()
+  const qc = useQueryClient()
+  const others = seasons.filter((s) => s.number !== season && s.files < s.episodes)
+  const choose = useMutation({
+    mutationFn: (download) => arr.rest(d.id, season, download),
+    onSuccess: (_, download) => {
+      qc.invalidateQueries({ queryKey: ['arr-title'] })
+      qc.invalidateQueries({ queryKey: ['requests'] })
+      toast(download ? t('Sonarr télécharge les autres saisons') : t('Arrêt à la saison {n} pour le moment', { n: season }), 'success')
+    },
+    onError: (e) => toast(t(e.message), 'error'),
+  })
+  if (!others.length) return null
+  const list = others.map((s) => s.number).join(', ')
+  const followed = others.filter((s) => s.monitored).length
+  const status = followed === others.length
+    ? t('Suivies : Sonarr les téléchargera (recherche de nuit, nouveaux épisodes).')
+    : followed
+      ? t('Suivies en partie.')
+      : t('Pas suivies pour le moment.')
+  return (
+    <div className={`rounded-xl border p-3 text-sm ${highlight ? 'border-accent/50 bg-accent/10' : 'border-line bg-bg3/40'}`}>
+      <p className="flex items-center gap-1.5 font-medium">
+        <Layers className="h-4 w-4 text-accent2" /> {t('Et les autres saisons ?')}
+      </p>
+      <p className="mt-1 text-xs text-text2">
+        {others.length > 1 ? t('Saisons {list}', { list }) : t('Saison {list}', { list })} · {status}
+      </p>
+      <div className="mt-2.5 flex flex-wrap gap-2">
+        <Button size="sm" variant={highlight ? 'primary' : 'secondary'} icon={Download} loading={choose.isPending && choose.variables} disabled={choose.isPending} onClick={() => choose.mutate(true)}>
+          {t('Télécharger le reste automatiquement')}
+        </Button>
+        <Button size="sm" variant="ghost" icon={X} loading={choose.isPending && !choose.variables} disabled={choose.isPending} onClick={() => choose.mutate(false)}>
+          {t("S'arrêter à la saison {n} pour le moment", { n: season })}
+        </Button>
+      </div>
+    </div>
   )
 }
